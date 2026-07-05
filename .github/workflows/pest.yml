@@ -1,0 +1,75 @@
+name: Pest
+
+# Reusable workflow: runs the Pest test suite against a PHP project.
+# The project owns its own Pest setup (pestphp/pest in require-dev plus its
+# Pest.php / phpunit.xml); this workflow just installs deps and runs it.
+# Call it from a consumer repo with:
+#   uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@main
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory to test (contains composer.json / composer.lock).
+        type: string
+        required: false
+        default: "."
+      php-version:
+        description: Fallback PHP version (used only if the project declares none).
+        type: string
+        required: false
+        default: "8.3"
+
+jobs:
+  pest:
+    name: Run Pest Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve PHP version
+        id: php
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          FALLBACK: ${{ inputs.php-version }}
+        run: |
+          set -euo pipefail
+          # Adapt to the project: prefer its declared PHP version, else fall back.
+          VERSION=""
+          if [ -f composer.json ]; then
+            CONSTRAINT=$(jq -r '.require.php // empty' composer.json)
+            VERSION=$(grep -oE '[0-9]+\.[0-9]+' <<< "$CONSTRAINT" | head -n1 || true)
+          fi
+          echo "version=${VERSION:-$FALLBACK}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ steps.php.outputs.version }}
+          coverage: none
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ steps.php.outputs.version }}-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory)) }}
+          restore-keys: |
+            composer-${{ runner.os }}-${{ steps.php.outputs.version }}-
+
+      - name: Install dependencies
+        working-directory: ${{ inputs.working-directory }}
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Run Pest Tests
+        working-directory: ${{ inputs.working-directory }}
+        run: vendor/bin/pest --parallel
