@@ -10,6 +10,7 @@ workflows just *run* it.
 | Workflow | File | Description |
 | --- | --- | --- |
 | JS ESLint | [`.github/workflows/js-eslint.yml`](.github/workflows/js-eslint.yml) | Installs deps and runs ESLint against a JS/TS project (`workflow_call`). |
+| Playwright | [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml) | Installs deps + browsers and runs Playwright E2E tests against a JS/TS project (`workflow_call`). |
 
 ## Using the ESLint workflow
 
@@ -41,6 +42,34 @@ The project just needs its own ESLint setup — `eslint` and its config/plugins 
 | `working-directory` | `.` | Directory to lint (contains `package.json` / lockfile). |
 | `node-version` | `22` | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
 | `max-warnings` | `0` | Max ESLint warnings allowed before the job fails. |
+
+## Using the Playwright workflow
+
+In a consumer project, add `.github/workflows/e2e.yml` (see
+[`examples/caller-playwright.yml`](examples/caller-playwright.yml)):
+
+```yaml
+name: E2E Tests
+
+on:
+  pull_request:
+    paths: ["**/*.{js,jsx,ts,tsx}", "package.json", "package-lock.json", "playwright.config.*", "e2e/**"]
+
+jobs:
+  playwright:
+    uses: Scrapkit/ci-pipeline/.github/workflows/playwright.yml@main
+```
+
+The project just needs its own Playwright setup — `@playwright/test` in
+`devDependencies`, plus a `playwright.config.ts`. The workflow runs `npm ci`,
+`npx playwright install --with-deps` and `npx playwright test` for you.
+
+### Inputs
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `working-directory` | `.` | Directory to test (contains `package.json` / lockfile). |
+| `node-version` | `22` | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
 
 ## License
 
