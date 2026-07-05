@@ -65,7 +65,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory)) }}
+          # composer.json is included so the key never collapses to the bare
+          # restore-key (and freezes a stale cache) when composer.lock is absent.
+          key: ${{ runner.os }}-composer-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory), format('{0}/composer.json', inputs.working-directory)) }}
           restore-keys: ${{ runner.os }}-composer-
 
       - name: Install dependencies
