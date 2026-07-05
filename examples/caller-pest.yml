@@ -1,0 +1,27 @@
+# Example caller workflow.
+#
+# Copy this into a consumer project as `.github/workflows/tests.yml`.
+# It invokes the reusable Pest workflow from Scrapkit/ci-pipeline.
+#
+# The project just needs its own Pest setup (pestphp/pest in require-dev, plus
+# its tests/Pest.php and phpunit.xml). This workflow runs `composer install`
+# and `vendor/bin/pest --parallel` for you.
+name: Tests
+
+on:
+  pull_request:
+    paths:
+      - "**/*.php"
+      - "composer.json"
+      - "composer.lock"
+      - "phpunit.xml"
+      - ".github/workflows/tests.yml"
+
+jobs:
+  pest:
+    uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@main
+    with:
+      # All inputs are optional. The PHP version is auto-detected from the
+      # project (composer.json#require.php); php-version below is only the
+      # fallback.
+      php-version: "8.3"
