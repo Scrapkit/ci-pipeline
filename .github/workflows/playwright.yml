@@ -1,0 +1,67 @@
+name: Playwright
+
+# Reusable workflow: runs Playwright E2E tests against a JavaScript/TypeScript
+# project. The project owns its own Playwright config and dependencies; this
+# workflow just installs them (browsers included) and runs the tests. Call it
+# from a consumer repo with:
+#   uses: Scrapkit/ci-pipeline/.github/workflows/playwright.yml@main
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory to test (contains package.json / lockfile).
+        type: string
+        required: false
+        default: "."
+      node-version:
+        description: Fallback Node.js version (used only if the project declares none).
+        type: string
+        required: false
+        default: "22"
+
+jobs:
+  playwright:
+    name: Run Playwright E2E Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve Node version
+        id: node
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          WD: ${{ inputs.working-directory }}
+          FALLBACK: ${{ inputs.node-version }}
+        run: |
+          set -euo pipefail
+          # Adapt to the project: prefer its declared Node version, else fall back.
+          if   [ -f .nvmrc ];        then echo "file=$WD/.nvmrc"        >> "$GITHUB_OUTPUT"
+          elif [ -f .node-version ]; then echo "file=$WD/.node-version" >> "$GITHUB_OUTPUT"
+          elif [ -f package.json ] && grep -q '"engines"' package.json; then echo "file=$WD/package.json" >> "$GITHUB_OUTPUT"
+          else echo "version=$FALLBACK" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          node-version-file: ${{ steps.node.outputs.file }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ inputs.working-directory }}
+        run: npm ci
+
+      - name: Install Playwright browsers
+        working-directory: ${{ inputs.working-directory }}
+        run: npx playwright install --with-deps
+
+      - name: Run Playwright E2E Tests
+        working-directory: ${{ inputs.working-directory }}
+        run: npx playwright test
