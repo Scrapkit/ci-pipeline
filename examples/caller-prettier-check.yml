@@ -1,0 +1,15 @@
+# Esempio di caller per il reusable workflow prettier-check.
+# Copia questo file nel progetto consumer sotto .github/workflows/.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  prettier-check:
+    uses: Scrapkit/ci-pipeline/.github/workflows/prettier-check.yml@main
+    with:
+      working-directory: "."
+      # node-version: "22"   # fallback, usato solo se il progetto non dichiara una versione
