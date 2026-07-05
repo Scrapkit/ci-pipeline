@@ -11,6 +11,7 @@ workflows just _run_ it.
 | ---------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | JS ESLint  | [`.github/workflows/js-eslint.yml`](.github/workflows/js-eslint.yml)   | Installs deps and runs ESLint against a JS/TS project (`workflow_call`).                          |
 | Vitest     | [`.github/workflows/vitest.yml`](.github/workflows/vitest.yml)         | Installs deps and runs Vitest tests against a JS/TS project (`workflow_call`).                    |
+| Pest       | [`.github/workflows/pest.yml`](.github/workflows/pest.yml)             | Installs deps and runs the Pest test suite against a PHP project (`workflow_call`).               |
 | Playwright | [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml) | Installs deps + browsers and runs Playwright E2E tests against a JS/TS project (`workflow_call`). |
 
 ## Using the ESLint workflow
@@ -81,6 +82,40 @@ optional `vitest.config.ts`. The workflow runs `npm ci` and `npx vitest run` for
 | ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`     | Directory to test (contains `package.json` / lockfile).                                                          |
 | `node-version`      | `22`    | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
+
+## Using the Pest workflow
+
+In a consumer project, add `.github/workflows/tests.yml` (see
+[`examples/caller-pest.yml`](examples/caller-pest.yml)):
+
+```yaml
+name: Tests
+
+on:
+  pull_request:
+    paths:
+      [
+        "**/*.php",
+        "composer.json",
+        "composer.lock",
+        "phpunit.xml",
+      ]
+
+jobs:
+  pest:
+    uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@main
+```
+
+The project just needs its own Pest setup — `pestphp/pest` in `require-dev`,
+plus its `tests/Pest.php` / `phpunit.xml`. The workflow runs `composer install`
+and `vendor/bin/pest --parallel` for you.
+
+### Inputs
+
+| Input               | Default | Description                                                                        |
+| ------------------- | ------- | ---------------------------------------------------------------------------------- |
+| `working-directory` | `.`     | Directory to test (contains `composer.json` / `composer.lock`).                    |
+| `php-version`       | `8.3`   | Fallback PHP version. Auto-detected from `composer.json#require.php` when present. |
 
 ## Using the Playwright workflow
 
