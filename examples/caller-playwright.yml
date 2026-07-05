@@ -1,0 +1,31 @@
+# Example caller workflow.
+#
+# Copy this into a consumer project as `.github/workflows/e2e.yml`.
+# It invokes the reusable Playwright workflow from Scrapkit/ci-pipeline.
+#
+# The project just needs its own Playwright setup (@playwright/test in its
+# devDependencies, plus a playwright.config.ts). This workflow runs `npm ci`,
+# `npx playwright install --with-deps` and `npx playwright test` for you.
+name: E2E Tests
+
+on:
+  pull_request:
+    paths:
+      - "**/*.js"
+      - "**/*.jsx"
+      - "**/*.ts"
+      - "**/*.tsx"
+      - "package.json"
+      - "package-lock.json"
+      - "playwright.config.*"
+      - "e2e/**"
+      - ".github/workflows/e2e.yml"
+
+jobs:
+  playwright:
+    uses: Scrapkit/ci-pipeline/.github/workflows/playwright.yml@main
+    with:
+      # All inputs are optional. The Node version is auto-detected from the
+      # project (.nvmrc / .node-version / package.json#engines.node); node-version
+      # below is only the fallback.
+      node-version: "22"
