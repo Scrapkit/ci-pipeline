@@ -1,0 +1,56 @@
+name: prettier-check
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory su cui operare (contiene i file di progetto).
+        type: string
+        required: false
+        default: "."
+      node-version:
+        description: Versione Node di fallback (usata solo se il progetto non ne dichiara una).
+        type: string
+        required: false
+        default: "22"
+
+jobs:
+  prettier-check:
+    name: Run Prettier Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Detect Node version source
+        id: detect-node
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          if [ -f .nvmrc ]; then
+            echo "version-file=${{ inputs.working-directory }}/.nvmrc" >> "$GITHUB_OUTPUT"
+          elif [ -f .node-version ]; then
+            echo "version-file=${{ inputs.working-directory }}/.node-version" >> "$GITHUB_OUTPUT"
+          elif [ -f package.json ] && grep -q '"node"' package.json; then
+            echo "version-file=${{ inputs.working-directory }}/package.json" >> "$GITHUB_OUTPUT"
+          else
+            echo "version-file=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ${{ steps.detect-node.outputs.version-file }}
+          node-version: ${{ steps.detect-node.outputs.version-file == '' && inputs.node-version || '' }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ inputs.working-directory }}
+        run: npm ci
+
+      - name: Run Prettier Check
+        working-directory: ${{ inputs.working-directory }}
+        run: npx prettier --check .
