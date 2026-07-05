@@ -43,7 +43,10 @@ jobs:
           if [ -f composer.json ]; then
             constraint=$(jq -r '.require.php // empty' composer.json)
           fi
-          version=$(grep -oE '[0-9]+\.[0-9]+' <<<"$constraint" | head -n1 || true)
+          # Drop upper bounds (<8.4 / <=8.3), then take the highest version left,
+          # so "^7.4 || ^8.1" resolves to 8.1 and ">=8.1 <8.4" to 8.1 — never an
+          # excluded or end-of-life branch of the constraint.
+          version=$(sed 's/<[^ ,|]*//g' <<<"$constraint" | grep -oE '[0-9]+\.[0-9]+' | sort -V | tail -n1 || true)
           echo "version=${version:-$FALLBACK}" >> "$GITHUB_OUTPUT"
 
       - name: Setup PHP
