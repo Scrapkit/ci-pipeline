@@ -14,6 +14,7 @@ workflows just _run_ it.
 | Pest           | [`.github/workflows/pest.yml`](.github/workflows/pest.yml)                       | Installs deps and runs the Pest test suite against a PHP project (`workflow_call`).               |
 | Playwright     | [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml)           | Installs deps + browsers and runs Playwright E2E tests against a JS/TS project (`workflow_call`). |
 | Prettier Check | [`.github/workflows/prettier-check.yml`](.github/workflows/prettier-check.yml)   | Installs deps and runs `prettier --check` against the project (`workflow_call`).                  |
+| Pint Check     | [`.github/workflows/pint-check.yml`](.github/workflows/pint-check.yml)           | Installs deps and runs Laravel Pint in `--test` mode against a PHP project (`workflow_call`).      |
 
 ## Using the ESLint workflow
 
@@ -185,6 +186,35 @@ plus its config (`.prettierrc`, `prettier.config.js`, …). The workflow runs
 | ------------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
 | `working-directory` | `.`     | Directory to check (contains `package.json` / lockfile).                                                            |
 | `node-version`      | `22`    | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present.   |
+
+## Using the Pint workflow
+
+In a consumer project, add `.github/workflows/pint.yml` (see
+[`examples/caller-pint-check.yml`](examples/caller-pint-check.yml)):
+
+```yaml
+name: Pint
+
+on:
+  pull_request:
+    paths: ["**/*.php", "composer.json", "composer.lock", "pint.json"]
+
+jobs:
+  pint:
+    uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@main
+```
+
+The project just needs its own Pint setup — `laravel/pint` in `require-dev`, plus an
+optional `pint.json`. The workflow runs `composer install` and
+`./vendor/bin/pint --test` for you (check-only: it fails on style violations without
+modifying files).
+
+### Inputs
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `working-directory` | `.` | Directory to check (contains `composer.json` / lockfile). |
+| `php-version` | `8.3` | Fallback PHP version. Auto-detected from `composer.json#require.php` when present. |
 
 ## License
 
