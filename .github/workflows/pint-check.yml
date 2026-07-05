@@ -1,0 +1,74 @@
+name: Pint Check
+
+# Reusable workflow: runs Laravel Pint in check mode against a PHP project.
+# The project owns its own Pint config (pint.json) and dependencies; this
+# workflow just installs them and runs pint --test. Call it from a consumer
+# repo with:
+#   uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@main
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory to check (contains composer.json / lockfile).
+        type: string
+        required: false
+        default: "."
+      php-version:
+        description: Fallback PHP version (used only if the project declares none).
+        type: string
+        required: false
+        default: "8.3"
+
+jobs:
+  pint:
+    name: Run Pint Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve PHP version
+        id: php
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          FALLBACK: ${{ inputs.php-version }}
+        run: |
+          set -euo pipefail
+          # Adapt to the project: prefer its declared PHP constraint, else fall back.
+          constraint=""
+          if [ -f composer.json ]; then
+            constraint=$(jq -r '.require.php // empty' composer.json)
+          fi
+          version=$(grep -oE '[0-9]+\.[0-9]+' <<<"$constraint" | head -n1 || true)
+          echo "version=${version:-$FALLBACK}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ steps.php.outputs.version }}
+          coverage: none
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-composer-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory)) }}
+          restore-keys: ${{ runner.os }}-composer-
+
+      - name: Install dependencies
+        working-directory: ${{ inputs.working-directory }}
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Run Pint Check
+        working-directory: ${{ inputs.working-directory }}
+        run: ./vendor/bin/pint --test
