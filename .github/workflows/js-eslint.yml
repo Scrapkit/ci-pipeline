@@ -1,0 +1,67 @@
+name: JS ESLint
+
+# Reusable workflow: runs ESLint against a JavaScript/TypeScript project.
+# The project owns its own ESLint config and dependencies; this workflow just
+# installs them and runs eslint. Call it from a consumer repo with:
+#   uses: Scrapkit/ci-pipeline/.github/workflows/js-eslint.yml@main
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory to lint (contains package.json / lockfile).
+        type: string
+        required: false
+        default: "."
+      node-version:
+        description: Fallback Node.js version (used only if the project declares none).
+        type: string
+        required: false
+        default: "22"
+      max-warnings:
+        description: Maximum number of ESLint warnings allowed before failing.
+        type: string
+        required: false
+        default: "0"
+
+jobs:
+  eslint:
+    name: Run ESLint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve Node version
+        id: node
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          WD: ${{ inputs.working-directory }}
+          FALLBACK: ${{ inputs.node-version }}
+        run: |
+          set -euo pipefail
+          # Adapt to the project: prefer its declared Node version, else fall back.
+          if   [ -f .nvmrc ];        then echo "file=$WD/.nvmrc"        >> "$GITHUB_OUTPUT"
+          elif [ -f .node-version ]; then echo "file=$WD/.node-version" >> "$GITHUB_OUTPUT"
+          elif [ -f package.json ] && grep -q '"engines"' package.json; then echo "file=$WD/package.json" >> "$GITHUB_OUTPUT"
+          else echo "version=$FALLBACK" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          node-version-file: ${{ steps.node.outputs.file }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ inputs.working-directory }}
+        run: npm ci
+
+      - name: Run ESLint
+        working-directory: ${{ inputs.working-directory }}
+        run: npx eslint . --max-warnings ${{ inputs.max-warnings }}
