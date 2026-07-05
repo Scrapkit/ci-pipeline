@@ -15,6 +15,7 @@ workflows just _run_ it.
 | Playwright     | [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml)           | Installs deps + browsers and runs Playwright E2E tests against a JS/TS project (`workflow_call`). |
 | Prettier Check | [`.github/workflows/prettier-check.yml`](.github/workflows/prettier-check.yml)   | Installs deps and runs `prettier --check` against the project (`workflow_call`).                  |
 | Pint Check     | [`.github/workflows/pint-check.yml`](.github/workflows/pint-check.yml)           | Installs deps and runs Laravel Pint in `--test` mode against a PHP project (`workflow_call`).      |
+| PHPStan        | [`.github/workflows/phpstan.yml`](.github/workflows/phpstan.yml)                 | Installs Composer deps and runs PHPStan against a PHP project (`workflow_call`).                  |
 
 ## Using the ESLint workflow
 
@@ -215,6 +216,34 @@ modifying files).
 | --- | --- | --- |
 | `working-directory` | `.` | Directory to check (contains `composer.json` / lockfile). |
 | `php-version` | `8.3` | Fallback PHP version. Auto-detected from `composer.json#require.php` when present. |
+
+## Using the PHPStan workflow
+
+In a consumer project, add `.github/workflows/phpstan.yml` (see
+[`examples/caller-phpstan.yml`](examples/caller-phpstan.yml)):
+
+```yaml
+name: Static Analysis
+
+on:
+  pull_request:
+    paths: ["**/*.php", "composer.json", "composer.lock", "phpstan.neon*"]
+
+jobs:
+  phpstan:
+    uses: Scrapkit/ci-pipeline/.github/workflows/phpstan.yml@main
+```
+
+The project just needs its own PHPStan setup — `phpstan/phpstan` (or `larastan`)
+in `require-dev`, plus a `phpstan.neon`. The workflow runs `composer install` and
+`vendor/bin/phpstan analyse` for you.
+
+### Inputs
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `working-directory` | `.` | Directory to analyse (contains `composer.json` / `composer.lock`). |
+| `php-version` | `8.4` | Fallback PHP version. Auto-detected from `composer.json` (`config.platform.php` / `require.php`) when present. |
 
 ## License
 
