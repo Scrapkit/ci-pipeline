@@ -1,0 +1,27 @@
+# Example caller workflow.
+#
+# Copy this into a consumer project as `.github/workflows/pint.yml`.
+# It invokes the reusable Pint workflow from Scrapkit/ci-pipeline.
+#
+# The project just needs its own Pint setup (laravel/pint in require-dev,
+# plus an optional pint.json). This workflow runs `composer install` and
+# `./vendor/bin/pint --test` for you.
+name: Pint
+
+on:
+  pull_request:
+    paths:
+      - "**/*.php"
+      - "composer.json"
+      - "composer.lock"
+      - "pint.json"
+      - ".github/workflows/pint.yml"
+
+jobs:
+  pint:
+    uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@main
+    with:
+      # All inputs are optional. The PHP version is auto-detected from the
+      # project (composer.json#require.php); php-version below is only the
+      # fallback.
+      php-version: "8.3"
