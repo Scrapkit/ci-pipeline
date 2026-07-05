@@ -3,13 +3,14 @@
 Reusable **GitHub Actions** workflows for Scrapkit projects (Laravel + React/Inertia +
 TypeScript). Centralizing CI here keeps every project's pipeline consistent and updated
 from one place. Each project keeps its own tooling config (ESLint, Prettier, …); these
-workflows just *run* it.
+workflows just _run_ it.
 
 ## Workflows
 
-| Workflow | File | Description |
-| --- | --- | --- |
-| JS ESLint | [`.github/workflows/js-eslint.yml`](.github/workflows/js-eslint.yml) | Installs deps and runs ESLint against a JS/TS project (`workflow_call`). |
+| Workflow   | File                                                                   | Description                                                                                       |
+| ---------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| JS ESLint  | [`.github/workflows/js-eslint.yml`](.github/workflows/js-eslint.yml)   | Installs deps and runs ESLint against a JS/TS project (`workflow_call`).                          |
+| Vitest     | [`.github/workflows/vitest.yml`](.github/workflows/vitest.yml)         | Installs deps and runs Vitest tests against a JS/TS project (`workflow_call`).                    |
 | Playwright | [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml) | Installs deps + browsers and runs Playwright E2E tests against a JS/TS project (`workflow_call`). |
 
 ## Using the ESLint workflow
@@ -22,7 +23,12 @@ name: Lint
 
 on:
   pull_request:
-    paths: ["**/*.{js,jsx,ts,tsx}", "package.json", "package-lock.json"]
+    paths:
+      [
+        "**/*.{js,jsx,ts,tsx}",
+        "package.json",
+        "package-lock.json",
+      ]
 
 jobs:
   eslint:
@@ -37,11 +43,44 @@ The project just needs its own ESLint setup — `eslint` and its config/plugins 
 
 ### Inputs
 
-| Input | Default | Description |
-| --- | --- | --- |
-| `working-directory` | `.` | Directory to lint (contains `package.json` / lockfile). |
-| `node-version` | `22` | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
-| `max-warnings` | `0` | Max ESLint warnings allowed before the job fails. |
+| Input               | Default | Description                                                                                                      |
+| ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| `working-directory` | `.`     | Directory to lint (contains `package.json` / lockfile).                                                          |
+| `node-version`      | `22`    | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
+| `max-warnings`      | `0`     | Max ESLint warnings allowed before the job fails.                                                                |
+
+## Using the Vitest workflow
+
+In a consumer project, add `.github/workflows/tests.yml` (see
+[`examples/caller-vitest.yml`](examples/caller-vitest.yml)):
+
+```yaml
+name: Tests
+
+on:
+  pull_request:
+    paths:
+      [
+        "**/*.{js,jsx,ts,tsx}",
+        "package.json",
+        "package-lock.json",
+        "vitest.config.*",
+      ]
+
+jobs:
+  vitest:
+    uses: Scrapkit/ci-pipeline/.github/workflows/vitest.yml@main
+```
+
+The project just needs its own Vitest setup — `vitest` in `devDependencies`, plus an
+optional `vitest.config.ts`. The workflow runs `npm ci` and `npx vitest run` for you.
+
+### Inputs
+
+| Input               | Default | Description                                                                                                      |
+| ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| `working-directory` | `.`     | Directory to test (contains `package.json` / lockfile).                                                          |
+| `node-version`      | `22`    | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
 
 ## Using the Playwright workflow
 
@@ -53,7 +92,14 @@ name: E2E Tests
 
 on:
   pull_request:
-    paths: ["**/*.{js,jsx,ts,tsx}", "package.json", "package-lock.json", "playwright.config.*", "e2e/**"]
+    paths:
+      [
+        "**/*.{js,jsx,ts,tsx}",
+        "package.json",
+        "package-lock.json",
+        "playwright.config.*",
+        "e2e/**",
+      ]
 
 jobs:
   playwright:
@@ -66,10 +112,10 @@ The project just needs its own Playwright setup — `@playwright/test` in
 
 ### Inputs
 
-| Input | Default | Description |
-| --- | --- | --- |
-| `working-directory` | `.` | Directory to test (contains `package.json` / lockfile). |
-| `node-version` | `22` | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
+| Input               | Default | Description                                                                                                      |
+| ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| `working-directory` | `.`     | Directory to test (contains `package.json` / lockfile).                                                          |
+| `node-version`      | `22`    | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
 
 ## License
 
