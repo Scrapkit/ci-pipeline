@@ -1,0 +1,30 @@
+# Example caller workflow.
+#
+# Copy this into a consumer project as `.github/workflows/tests.yml`.
+# It invokes the reusable Vitest workflow from Scrapkit/ci-pipeline.
+#
+# The project just needs its own Vitest setup (vitest in its devDependencies,
+# plus an optional vitest.config.ts). This workflow runs `npm ci` and
+# `npx vitest run` for you.
+name: Tests
+
+on:
+  pull_request:
+    paths:
+      - "**/*.js"
+      - "**/*.jsx"
+      - "**/*.ts"
+      - "**/*.tsx"
+      - "package.json"
+      - "package-lock.json"
+      - "vitest.config.*"
+      - ".github/workflows/tests.yml"
+
+jobs:
+  vitest:
+    uses: Scrapkit/ci-pipeline/.github/workflows/vitest.yml@main
+    with:
+      # All inputs are optional. The Node version is auto-detected from the
+      # project (.nvmrc / .node-version / package.json#engines.node); node-version
+      # below is only the fallback.
+      node-version: "22"
