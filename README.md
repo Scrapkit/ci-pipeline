@@ -7,12 +7,13 @@ workflows just _run_ it.
 
 ## Workflows
 
-| Workflow   | File                                                                   | Description                                                                                       |
-| ---------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| JS ESLint  | [`.github/workflows/js-eslint.yml`](.github/workflows/js-eslint.yml)   | Installs deps and runs ESLint against a JS/TS project (`workflow_call`).                          |
-| Vitest     | [`.github/workflows/vitest.yml`](.github/workflows/vitest.yml)         | Installs deps and runs Vitest tests against a JS/TS project (`workflow_call`).                    |
-| Pest       | [`.github/workflows/pest.yml`](.github/workflows/pest.yml)             | Installs deps and runs the Pest test suite against a PHP project (`workflow_call`).               |
-| Playwright | [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml) | Installs deps + browsers and runs Playwright E2E tests against a JS/TS project (`workflow_call`). |
+| Workflow       | File                                                                            | Description                                                                                       |
+| -------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| JS ESLint      | [`.github/workflows/js-eslint.yml`](.github/workflows/js-eslint.yml)             | Installs deps and runs ESLint against a JS/TS project (`workflow_call`).                          |
+| Vitest         | [`.github/workflows/vitest.yml`](.github/workflows/vitest.yml)                   | Installs deps and runs Vitest tests against a JS/TS project (`workflow_call`).                    |
+| Pest           | [`.github/workflows/pest.yml`](.github/workflows/pest.yml)                       | Installs deps and runs the Pest test suite against a PHP project (`workflow_call`).               |
+| Playwright     | [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml)           | Installs deps + browsers and runs Playwright E2E tests against a JS/TS project (`workflow_call`). |
+| Prettier Check | [`.github/workflows/prettier-check.yml`](.github/workflows/prettier-check.yml)   | Installs deps and runs `prettier --check` against the project (`workflow_call`).                  |
 
 ## Using the ESLint workflow
 
@@ -151,6 +152,39 @@ The project just needs its own Playwright setup — `@playwright/test` in
 | ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`     | Directory to test (contains `package.json` / lockfile).                                                          |
 | `node-version`      | `22`    | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
+
+## Using the Prettier workflow
+
+In a consumer project, add `.github/workflows/format.yml` (see
+[`examples/caller-prettier-check.yml`](examples/caller-prettier-check.yml)):
+
+```yaml
+name: Format
+
+on:
+  pull_request:
+    paths:
+      [
+        "**/*.{js,jsx,ts,tsx,css,md,json}",
+        "package.json",
+        "package-lock.json",
+      ]
+
+jobs:
+  prettier:
+    uses: Scrapkit/ci-pipeline/.github/workflows/prettier-check.yml@main
+```
+
+The project just needs its own Prettier setup — `prettier` in `devDependencies`,
+plus its config (`.prettierrc`, `prettier.config.js`, …). The workflow runs
+`npm ci` and `npx prettier --check .` for you.
+
+### Inputs
+
+| Input               | Default | Description                                                                                                        |
+| ------------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
+| `working-directory` | `.`     | Directory to check (contains `package.json` / lockfile).                                                            |
+| `node-version`      | `22`    | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present.   |
 
 ## License
 
