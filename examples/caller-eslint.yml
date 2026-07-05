@@ -1,0 +1,30 @@
+# Example caller workflow.
+#
+# Copy this into a consumer project as `.github/workflows/lint.yml`.
+# It invokes the reusable ESLint workflow from Scrapkit/ci-pipeline.
+#
+# The project just needs its own ESLint setup (eslint + config + plugins in its
+# devDependencies, and an eslint.config.js). This workflow runs `npm ci` and
+# `npx eslint .` for you.
+name: Lint
+
+on:
+  pull_request:
+    paths:
+      - "**/*.js"
+      - "**/*.jsx"
+      - "**/*.ts"
+      - "**/*.tsx"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/lint.yml"
+
+jobs:
+  eslint:
+    uses: Scrapkit/ci-pipeline/.github/workflows/js-eslint.yml@main
+    with:
+      # All inputs are optional. The Node version is auto-detected from the
+      # project (.nvmrc / .node-version / package.json#engines.node); node-version
+      # below is only the fallback.
+      node-version: "22"
+      max-warnings: "0"
