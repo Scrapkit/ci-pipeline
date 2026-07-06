@@ -113,12 +113,19 @@ The project just needs its own Pest setup — `pestphp/pest` in `require-dev`,
 plus its `tests/Pest.php` / `phpunit.xml`. The workflow runs `composer install`
 and `vendor/bin/pest --parallel` for you.
 
+If the suite needs a real database, pass `database: "mariadb"`: the job starts a
+MariaDB service with a `testing` database (root, no password) — matching Sail's
+testing-database convention — and points the `DB_*` env vars at it. Keep in mind
+that real environment variables always win over non-forced `<env>` entries in
+`phpunit.xml`.
+
 ### Inputs
 
 | Input               | Default | Description                                                                        |
 | ------------------- | ------- | ---------------------------------------------------------------------------------- |
 | `working-directory` | `.`     | Directory to test (contains `composer.json` / `composer.lock`).                    |
 | `php-version`       | `8.3`   | Fallback PHP version. Auto-detected from `composer.json#require.php` when present. |
+| `database`          | `none`  | Set to `mariadb` to start a MariaDB service with a `testing` database.             |
 
 ## Using the Playwright workflow
 

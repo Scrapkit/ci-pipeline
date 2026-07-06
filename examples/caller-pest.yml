@@ -25,3 +25,7 @@ jobs:
       # project (composer.json#require.php); php-version below is only the
       # fallback.
       php-version: "8.3"
+      # Set database to "mariadb" if the suite needs a real database: it starts
+      # a MariaDB service with a `testing` database (root, no password) and
+      # points the DB_* env vars at it.
+      # database: "mariadb"

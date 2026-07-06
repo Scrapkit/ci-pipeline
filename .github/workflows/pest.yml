@@ -18,6 +18,11 @@ on:
         type: string
         required: false
         default: "8.3"
+      database:
+        description: Optional database service to run next to the tests ("none" or "mariadb"). The "mariadb" service exposes a `testing` database on 127.0.0.1:3306 (root, no password), matching Sail's testing-database convention.
+        type: string
+        required: false
+        default: "none"
 
 jobs:
   pest:
@@ -26,6 +31,21 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    services:
+      # Started only when inputs.database == "mariadb"; an empty image string
+      # makes GitHub Actions skip the service entirely.
+      mariadb:
+        image: ${{ inputs.database == 'mariadb' && 'mariadb:11' || '' }}
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+          MARIADB_DATABASE: testing
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -71,5 +91,21 @@ jobs:
         run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Run Pest Tests
+        if: inputs.database == 'none'
         working-directory: ${{ inputs.working-directory }}
+        run: vendor/bin/pest --parallel
+
+      # Same command, but pointed at the MariaDB service. The env vars are set
+      # only on this step so phpunit.xml keeps full control when no database is
+      # requested (PHPUnit <env> entries never override real environment vars).
+      - name: Run Pest Tests (MariaDB)
+        if: inputs.database == 'mariadb'
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          DB_CONNECTION: mariadb
+          DB_HOST: 127.0.0.1
+          DB_PORT: "3306"
+          DB_DATABASE: testing
+          DB_USERNAME: root
+          DB_PASSWORD: ""
         run: vendor/bin/pest --parallel
