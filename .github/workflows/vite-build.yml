@@ -1,0 +1,160 @@
+name: Vite Build
+
+# Reusable workflow: runs the production Vite build (and optional TypeScript
+# type check) against a JavaScript/TypeScript project. The project owns its
+# own Vite config and dependencies; this workflow just installs them and runs
+# the build, catching broken builds in CI instead of at deploy time.
+#
+# If the project is a Laravel app (an `artisan` file is present), PHP and
+# Composer dependencies are installed first so Vite plugins that shell out to
+# artisan (e.g. Wayfinder's `wayfinder:generate`) can run during the build.
+#
+# Call it from a consumer repo with:
+#   uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@main
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory to build (contains package.json / lockfile).
+        type: string
+        required: false
+        default: "."
+      node-version:
+        description: Fallback Node.js version (used only if the project declares none).
+        type: string
+        required: false
+        default: "22"
+      php-version:
+        description: Fallback PHP version for Laravel projects (used only if the project declares none).
+        type: string
+        required: false
+        default: "8.3"
+      build-script:
+        description: npm script that runs the production build.
+        type: string
+        required: false
+        default: "build"
+      type-check-script:
+        description: npm script that runs the TypeScript type check. Pass an empty string to skip type checking.
+        type: string
+        required: false
+        default: "types:check"
+
+jobs:
+  build:
+    name: Run Vite Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Detect Laravel
+        id: laravel
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          set -euo pipefail
+          # Laravel projects need PHP available so artisan-based Vite plugins work.
+          if [ -f artisan ]; then
+            echo "detected=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "detected=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Resolve PHP version
+        if: steps.laravel.outputs.detected == 'true'
+        id: php
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          FALLBACK: ${{ inputs.php-version }}
+        run: |
+          set -euo pipefail
+          # Adapt to the project: prefer its declared PHP version, else fall back.
+          VERSION=""
+          if [ -f composer.json ]; then
+            CONSTRAINT=$(jq -r '.require.php // empty' composer.json)
+            VERSION=$(grep -oE '[0-9]+\.[0-9]+' <<< "$CONSTRAINT" | head -n1 || true)
+          fi
+          echo "version=${VERSION:-$FALLBACK}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup PHP
+        if: steps.laravel.outputs.detected == 'true'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ steps.php.outputs.version }}
+          coverage: none
+
+      - name: Get Composer cache directory
+        if: steps.laravel.outputs.detected == 'true'
+        id: composer-cache
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer packages
+        if: steps.laravel.outputs.detected == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ steps.php.outputs.version }}-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory)) }}
+          restore-keys: |
+            composer-${{ runner.os }}-${{ steps.php.outputs.version }}-
+
+      - name: Install Composer dependencies
+        if: steps.laravel.outputs.detected == 'true'
+        working-directory: ${{ inputs.working-directory }}
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare Laravel environment
+        if: steps.laravel.outputs.detected == 'true'
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          set -euo pipefail
+          # Give artisan a bootable environment for build-time commands.
+          if [ ! -f .env ] && [ -f .env.example ]; then
+            cp .env.example .env
+            php artisan key:generate --force
+          fi
+
+      - name: Resolve Node version
+        id: node
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          WD: ${{ inputs.working-directory }}
+          FALLBACK: ${{ inputs.node-version }}
+        run: |
+          set -euo pipefail
+          # Adapt to the project: prefer its declared Node version, else fall back.
+          if   [ -f .nvmrc ];        then echo "file=$WD/.nvmrc"        >> "$GITHUB_OUTPUT"
+          elif [ -f .node-version ]; then echo "file=$WD/.node-version" >> "$GITHUB_OUTPUT"
+          elif [ -f package.json ] && grep -q '"engines"' package.json; then echo "file=$WD/package.json" >> "$GITHUB_OUTPUT"
+          else echo "version=$FALLBACK" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          node-version-file: ${{ steps.node.outputs.file }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ inputs.working-directory }}
+        run: npm ci
+
+      # The build runs first: it also generates code some projects type-check
+      # against (e.g. Wayfinder writes resources/js/actions during the build).
+      - name: Run Vite Build
+        working-directory: ${{ inputs.working-directory }}
+        run: npm run ${{ inputs.build-script }}
+
+      - name: Run Type Check
+        if: inputs.type-check-script != ''
+        working-directory: ${{ inputs.working-directory }}
+        run: npm run ${{ inputs.type-check-script }}
