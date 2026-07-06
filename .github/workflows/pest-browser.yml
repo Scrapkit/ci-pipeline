@@ -1,0 +1,173 @@
+name: Pest Browser
+
+# Reusable workflow: runs a Pest v4 browser-testing suite (pest-plugin-browser,
+# Playwright-based) against a Laravel project. Browser tests need the full
+# stack: PHP + Composer deps, built Vite assets (real JS, no withoutVite), a
+# Playwright browser, and optionally a database. Call it from a consumer repo
+# with:
+#   uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@main
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory to test (contains composer.json / package.json).
+        type: string
+        required: false
+        default: "."
+      php-version:
+        description: Fallback PHP version (used only if the project declares none).
+        type: string
+        required: false
+        default: "8.4"
+      node-version:
+        description: Fallback Node.js version (used only if the project declares none).
+        type: string
+        required: false
+        default: "22"
+      database:
+        description: Optional database service to run next to the tests ("none" or "mariadb"). The "mariadb" service exposes a `testing` database on 127.0.0.1:3306 (root, no password), matching Sail's testing-database convention.
+        type: string
+        required: false
+        default: "none"
+      suite-path:
+        description: Path of the browser test suite passed to Pest.
+        type: string
+        required: false
+        default: "tests/Browser"
+
+jobs:
+  pest-browser:
+    name: Run Pest Browser Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      # Started only when inputs.database == "mariadb"; an empty image string
+      # makes GitHub Actions skip the service entirely.
+      mariadb:
+        image: ${{ inputs.database == 'mariadb' && 'mariadb:11' || '' }}
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+          MARIADB_DATABASE: testing
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve PHP version
+        id: php
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          FALLBACK: ${{ inputs.php-version }}
+        run: |
+          set -euo pipefail
+          # Adapt to the project: prefer its declared PHP version, else fall back.
+          VERSION=""
+          if [ -f composer.json ]; then
+            CONSTRAINT=$(jq -r '.require.php // empty' composer.json)
+            VERSION=$(grep -oE '[0-9]+\.[0-9]+' <<< "$CONSTRAINT" | head -n1 || true)
+          fi
+          echo "version=${VERSION:-$FALLBACK}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ steps.php.outputs.version }}
+          coverage: none
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ steps.php.outputs.version }}-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory)) }}
+          restore-keys: |
+            composer-${{ runner.os }}-${{ steps.php.outputs.version }}-
+
+      - name: Install Composer dependencies
+        working-directory: ${{ inputs.working-directory }}
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare Laravel environment
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          set -euo pipefail
+          # Laravel needs an APP_KEY; the runner has no .env, so create one
+          # from the project's example and generate a key.
+          if [ -f artisan ] && [ ! -f .env ] && [ -f .env.example ]; then
+            cp .env.example .env
+            php artisan key:generate --force
+          fi
+
+      - name: Resolve Node version
+        id: node
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          WD: ${{ inputs.working-directory }}
+          FALLBACK: ${{ inputs.node-version }}
+        run: |
+          set -euo pipefail
+          # Adapt to the project: prefer its declared Node version, else fall back.
+          if   [ -f .nvmrc ];        then echo "file=$WD/.nvmrc"        >> "$GITHUB_OUTPUT"
+          elif [ -f .node-version ]; then echo "file=$WD/.node-version" >> "$GITHUB_OUTPUT"
+          elif [ -f package.json ] && grep -q '"engines"' package.json; then echo "file=$WD/package.json" >> "$GITHUB_OUTPUT"
+          else echo "version=$FALLBACK" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          node-version-file: ${{ steps.node.outputs.file }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ inputs.working-directory }}
+        run: npm ci
+
+      # Browser tests exercise the real frontend, so the production assets
+      # must exist (this also generates Wayfinder code for Laravel projects).
+      - name: Build assets
+        working-directory: ${{ inputs.working-directory }}
+        run: npm run build
+
+      # Chromium only: Pest's default browser, and one browser keeps the job
+      # fast. Run other browsers locally with `pest --browser firefox`.
+      - name: Install Playwright browser
+        working-directory: ${{ inputs.working-directory }}
+        run: npx playwright install chromium --with-deps
+
+      - name: Run Pest Browser Tests
+        if: inputs.database == 'none'
+        working-directory: ${{ inputs.working-directory }}
+        run: vendor/bin/pest ${{ inputs.suite-path }} --parallel
+
+      # Same command, but pointed at the MariaDB service. The env vars are set
+      # only on this step so phpunit.xml keeps full control when no database is
+      # requested (PHPUnit <env> entries never override real environment vars).
+      - name: Run Pest Browser Tests (MariaDB)
+        if: inputs.database == 'mariadb'
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          DB_CONNECTION: mariadb
+          DB_HOST: 127.0.0.1
+          DB_PORT: "3306"
+          DB_DATABASE: testing
+          DB_USERNAME: root
+          DB_PASSWORD: ""
+        run: vendor/bin/pest ${{ inputs.suite-path }} --parallel

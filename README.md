@@ -17,6 +17,7 @@ workflows just _run_ it.
 | Pint Check     | [`.github/workflows/pint-check.yml`](.github/workflows/pint-check.yml)           | Installs deps and runs Laravel Pint in `--test` mode against a PHP project (`workflow_call`).      |
 | PHPStan        | [`.github/workflows/phpstan.yml`](.github/workflows/phpstan.yml)                 | Installs Composer deps and runs PHPStan against a PHP project (`workflow_call`).                  |
 | Vite Build     | [`.github/workflows/vite-build.yml`](.github/workflows/vite-build.yml)           | Installs deps and runs the production Vite build + type check (`workflow_call`).                  |
+| Pest Browser   | [`.github/workflows/pest-browser.yml`](.github/workflows/pest-browser.yml)       | Installs PHP + Node deps, builds assets, installs Chromium and runs a Pest v4 browser suite (`workflow_call`). |
 
 ## Using the ESLint workflow
 
@@ -301,6 +302,55 @@ build so such generated code already exists.
 | `php-version`       | `8.3`         | Fallback PHP version for Laravel projects. Auto-detected from `composer.json#require.php` when present.          |
 | `build-script`      | `build`       | npm script that runs the production build.                                                                       |
 | `type-check-script` | `types:check` | npm script that runs the TypeScript type check. Pass an empty string to skip it.                                 |
+
+## Using the Pest Browser workflow
+
+In a consumer project, add `.github/workflows/browser.yml` (see
+[`examples/caller-pest-browser.yml`](examples/caller-pest-browser.yml)):
+
+```yaml
+name: Browser
+
+on:
+  pull_request:
+    paths:
+      [
+        "app/**",
+        "routes/**",
+        "resources/**",
+        "tests/Browser/**",
+        "composer.json",
+        "composer.lock",
+        "package.json",
+        "package-lock.json",
+      ]
+
+jobs:
+  pest-browser:
+    uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@main
+    with:
+      database: "mariadb"
+```
+
+The project just needs its own Pest v4 browser setup —
+`pestphp/pest-plugin-browser` in `require-dev`, `playwright` in
+`devDependencies`, and tests in `tests/Browser`. The workflow installs Composer
+and npm deps, creates a `.env` with a generated `APP_KEY`, builds the Vite
+assets (real JS — browser tests must not mock Vite), installs Chromium via
+Playwright and runs `vendor/bin/pest tests/Browser --parallel`.
+
+Chromium is the only browser installed (Pest's default; keeps the job fast).
+Run other browsers locally with `vendor/bin/pest tests/Browser --browser firefox`.
+
+### Inputs
+
+| Input               | Default        | Description                                                                                                      |
+| ------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `working-directory` | `.`            | Directory to test (contains `composer.json` / `package.json`).                                                   |
+| `php-version`       | `8.4`          | Fallback PHP version. Auto-detected from `composer.json#require.php` when present.                               |
+| `node-version`      | `22`           | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
+| `database`          | `none`         | Set to `mariadb` to start a MariaDB service with a `testing` database.                                           |
+| `suite-path`        | `tests/Browser`| Path of the browser test suite passed to Pest.                                                                   |
 
 ## License
 
