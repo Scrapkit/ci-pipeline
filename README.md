@@ -16,6 +16,7 @@ workflows just _run_ it.
 | Prettier Check | [`.github/workflows/prettier-check.yml`](.github/workflows/prettier-check.yml)   | Installs deps and runs `prettier --check` against the project (`workflow_call`).                  |
 | Pint Check     | [`.github/workflows/pint-check.yml`](.github/workflows/pint-check.yml)           | Installs deps and runs Laravel Pint in `--test` mode against a PHP project (`workflow_call`).      |
 | PHPStan        | [`.github/workflows/phpstan.yml`](.github/workflows/phpstan.yml)                 | Installs Composer deps and runs PHPStan against a PHP project (`workflow_call`).                  |
+| Vite Build     | [`.github/workflows/vite-build.yml`](.github/workflows/vite-build.yml)           | Installs deps and runs the production Vite build + type check (`workflow_call`).                  |
 
 ## Using the ESLint workflow
 
@@ -251,6 +252,52 @@ in `require-dev`, plus a `phpstan.neon`. The workflow runs `composer install` an
 | --- | --- | --- |
 | `working-directory` | `.` | Directory to analyse (contains `composer.json` / `composer.lock`). |
 | `php-version` | `8.4` | Fallback PHP version. Auto-detected from `composer.json` (`config.platform.php` / `require.php`) when present. |
+
+## Using the Vite Build workflow
+
+In a consumer project, add `.github/workflows/build.yml` (see
+[`examples/caller-vite-build.yml`](examples/caller-vite-build.yml)):
+
+```yaml
+name: Build
+
+on:
+  pull_request:
+    paths:
+      [
+        "resources/**",
+        "routes/**",
+        "package.json",
+        "package-lock.json",
+        "vite.config.*",
+        "tsconfig.json",
+      ]
+
+jobs:
+  build:
+    uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@main
+```
+
+The project just needs its own Vite setup — `vite` in `devDependencies`, plus a
+`build` npm script. The workflow runs `npm ci`, `npm run build` and then
+`npm run types:check` for you, so broken builds surface in CI instead of at
+deploy time.
+
+If the project is a Laravel app (an `artisan` file is present), PHP and Composer
+dependencies are installed first — and a `.env` is created from `.env.example` —
+so Vite plugins that shell out to artisan (e.g. Wayfinder's
+`wayfinder:generate`) work during the build. The type check runs *after* the
+build so such generated code already exists.
+
+### Inputs
+
+| Input               | Default       | Description                                                                                                      |
+| ------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `working-directory` | `.`           | Directory to build (contains `package.json` / lockfile).                                                         |
+| `node-version`      | `22`          | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
+| `php-version`       | `8.3`         | Fallback PHP version for Laravel projects. Auto-detected from `composer.json#require.php` when present.          |
+| `build-script`      | `build`       | npm script that runs the production build.                                                                       |
+| `type-check-script` | `types:check` | npm script that runs the TypeScript type check. Pass an empty string to skip it.                                 |
 
 ## License
 

@@ -1,0 +1,33 @@
+# Example caller workflow.
+#
+# Copy this into a consumer project as `.github/workflows/build.yml`.
+# It invokes the reusable Vite Build workflow from Scrapkit/ci-pipeline.
+#
+# The project just needs its own Vite setup (`vite` in devDependencies plus a
+# `build` npm script). This workflow runs `npm ci`, `npm run build` and the
+# type check script for you. For Laravel projects it also installs PHP and
+# Composer deps first, so artisan-based Vite plugins (e.g. Wayfinder) work.
+name: Build
+
+on:
+  pull_request:
+    paths:
+      - "resources/**"
+      - "routes/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - "tsconfig.json"
+      - ".github/workflows/build.yml"
+
+jobs:
+  build:
+    uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@main
+    with:
+      # All inputs are optional. Node and PHP versions are auto-detected from
+      # the project; the values below are only fallbacks.
+      node-version: "22"
+      php-version: "8.3"
+      # The type check runs after the build (so generated code, like
+      # Wayfinder's, already exists). Pass an empty string to skip it.
+      # type-check-script: ""
