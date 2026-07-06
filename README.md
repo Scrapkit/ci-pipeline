@@ -112,7 +112,10 @@ jobs:
 
 The project just needs its own Pest setup — `pestphp/pest` in `require-dev`,
 plus its `tests/Pest.php` / `phpunit.xml`. The workflow runs `composer install`
-and `vendor/bin/pest --parallel` for you.
+and `vendor/bin/pest --parallel` for you. For Laravel projects (an `artisan`
+file is present) it also creates a `.env` from `.env.example` and runs
+`php artisan key:generate`, so the suite has an `APP_KEY` without committing
+one.
 
 If the suite needs a real database, pass `database: "mariadb"`: the job starts a
 MariaDB service with a `testing` database (root, no password) — matching Sail's

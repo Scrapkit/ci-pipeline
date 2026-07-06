@@ -90,6 +90,18 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      - name: Prepare Laravel environment
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          set -euo pipefail
+          # Laravel test suites need an APP_KEY; the runner has no .env, so
+          # create one from the project's example and generate a key. Skipped
+          # for non-Laravel projects (no artisan) or when a .env already exists.
+          if [ -f artisan ] && [ ! -f .env ] && [ -f .env.example ]; then
+            cp .env.example .env
+            php artisan key:generate --force
+          fi
+
       - name: Run Pest Tests
         if: inputs.database == 'none'
         working-directory: ${{ inputs.working-directory }}
