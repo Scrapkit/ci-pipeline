@@ -1,0 +1,36 @@
+# Example caller workflow.
+#
+# Copy this into a consumer project as `.github/workflows/browser.yml`.
+# It invokes the reusable Pest Browser workflow from Scrapkit/ci-pipeline.
+#
+# The project just needs its own Pest browser setup (pestphp/pest-plugin-browser
+# in require-dev, playwright in devDependencies, tests in tests/Browser). This
+# workflow installs PHP + Node deps, builds the Vite assets, installs Chromium
+# and runs `vendor/bin/pest tests/Browser --parallel` for you.
+name: Browser
+
+on:
+  pull_request:
+    paths:
+      - "app/**"
+      - "routes/**"
+      - "resources/**"
+      - "tests/Browser/**"
+      - "composer.json"
+      - "composer.lock"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - ".github/workflows/browser.yml"
+
+jobs:
+  pest-browser:
+    uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@main
+    with:
+      # All inputs are optional. PHP and Node versions are auto-detected from
+      # the project; the values below are only fallbacks.
+      php-version: "8.4"
+      node-version: "22"
+      # Set database to "mariadb" if the suite needs a real database (Sail's
+      # testing-database convention).
+      database: "mariadb"
