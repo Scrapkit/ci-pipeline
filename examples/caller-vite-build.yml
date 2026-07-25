@@ -22,7 +22,7 @@ on:
 
 jobs:
   build:
-    uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@v1
     with:
       # All inputs are optional. Node and PHP versions are auto-detected from
       # the project; the values below are only fallbacks.

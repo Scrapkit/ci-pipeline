@@ -19,7 +19,7 @@ on:
 
 jobs:
   pest:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@v1
     with:
       # All inputs are optional. The PHP version is auto-detected from the
       # project (composer.json#require.php); php-version below is only the

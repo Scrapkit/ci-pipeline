@@ -22,7 +22,7 @@ on:
 
 jobs:
   vitest:
-    uses: Scrapkit/ci-pipeline/.github/workflows/vitest.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/vitest.yml@v1
     with:
       # All inputs are optional. The Node version is auto-detected from the
       # project (.nvmrc / .node-version / package.json#engines.node); node-version

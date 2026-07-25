@@ -23,7 +23,7 @@ on:
 
 jobs:
   playwright:
-    uses: Scrapkit/ci-pipeline/.github/workflows/playwright.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/playwright.yml@v1
     with:
       # All inputs are optional. The Node version is auto-detected from the
       # project (.nvmrc / .node-version / package.json#engines.node); node-version

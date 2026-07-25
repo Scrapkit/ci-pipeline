@@ -25,7 +25,7 @@ on:
 
 jobs:
   pest-browser:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@v1
     with:
       # All inputs are optional. PHP and Node versions are auto-detected from
       # the project; the values below are only fallbacks.

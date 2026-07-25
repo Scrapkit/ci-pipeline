@@ -9,7 +9,7 @@ on:
 
 jobs:
   prettier-check:
-    uses: Scrapkit/ci-pipeline/.github/workflows/prettier-check.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/prettier-check.yml@v1
     with:
       working-directory: "."
       # node-version: "22"   # fallback, usato solo se il progetto non dichiara una versione

@@ -19,7 +19,7 @@ on:
 
 jobs:
   pint:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@v1
     with:
       # All inputs are optional. The PHP version is auto-detected from the
       # project (composer.json#require.php); php-version below is only the

@@ -38,7 +38,7 @@ on:
 
 jobs:
   eslint:
-    uses: Scrapkit/ci-pipeline/.github/workflows/js-eslint.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/js-eslint.yml@v1
     with:
       max-warnings: "0"
 ```
@@ -75,7 +75,7 @@ on:
 
 jobs:
   vitest:
-    uses: Scrapkit/ci-pipeline/.github/workflows/vitest.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/vitest.yml@v1
 ```
 
 The project just needs its own Vitest setup — `vitest` in `devDependencies`, plus an
@@ -108,7 +108,7 @@ on:
 
 jobs:
   pest:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@v1
 ```
 
 The project just needs its own Pest setup — `pestphp/pest` in `require-dev`,
@@ -153,7 +153,7 @@ on:
 
 jobs:
   playwright:
-    uses: Scrapkit/ci-pipeline/.github/workflows/playwright.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/playwright.yml@v1
 ```
 
 The project just needs its own Playwright setup — `@playwright/test` in
@@ -186,7 +186,7 @@ on:
 
 jobs:
   prettier:
-    uses: Scrapkit/ci-pipeline/.github/workflows/prettier-check.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/prettier-check.yml@v1
 ```
 
 The project just needs its own Prettier setup — `prettier` in `devDependencies`,
@@ -214,7 +214,7 @@ on:
 
 jobs:
   pint:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@v1
 ```
 
 The project just needs its own Pint setup — `laravel/pint` in `require-dev`, plus an
@@ -243,7 +243,7 @@ on:
 
 jobs:
   phpstan:
-    uses: Scrapkit/ci-pipeline/.github/workflows/phpstan.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/phpstan.yml@v1
 ```
 
 The project just needs its own PHPStan setup — `phpstan/phpstan` (or `larastan`)
@@ -279,7 +279,7 @@ on:
 
 jobs:
   build:
-    uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@v1
 ```
 
 The project just needs its own Vite setup — `vite` in `devDependencies`, plus a
@@ -327,7 +327,7 @@ on:
 
 jobs:
   pest-browser:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@v1
     with:
       database: "mariadb"
 ```

@@ -19,7 +19,7 @@ on:
 
 jobs:
   phpstan:
-    uses: Scrapkit/ci-pipeline/.github/workflows/phpstan.yml@main
+    uses: Scrapkit/ci-pipeline/.github/workflows/phpstan.yml@v1
     with:
       # All inputs are optional. The PHP version is auto-detected from the
       # project (composer.json config.platform.php / require.php); php-version
