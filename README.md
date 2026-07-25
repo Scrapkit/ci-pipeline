@@ -18,6 +18,7 @@ workflows just _run_ it.
 | PHPStan        | [`.github/workflows/phpstan.yml`](.github/workflows/phpstan.yml)                 | Installs Composer deps and runs PHPStan against a PHP project (`workflow_call`).                  |
 | Vite Build     | [`.github/workflows/vite-build.yml`](.github/workflows/vite-build.yml)           | Installs deps and runs the production Vite build + type check (`workflow_call`).                  |
 | Pest Browser   | [`.github/workflows/pest-browser.yml`](.github/workflows/pest-browser.yml)       | Installs PHP + Node deps, builds assets, installs Chromium and runs a Pest v4 browser suite (`workflow_call`). |
+| GitHub Release | [`.github/workflows/github-release.yml`](.github/workflows/github-release.yml)   | Opens the GitHub Release for the pushed tag, with the notes taken from the CHANGELOG (`workflow_call`).        |
 
 ## Using the ESLint workflow
 
@@ -351,6 +352,54 @@ Run other browsers locally with `vendor/bin/pest tests/Browser --browser firefox
 | `node-version`      | `22`           | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
 | `database`          | `none`         | Set to `mariadb` to start a MariaDB service with a `testing` database.                                           |
 | `suite-path`        | `tests/Browser`| Path of the browser test suite passed to Pest.                                                                   |
+
+## Using the GitHub Release workflow
+
+In a consumer project, add `.github/workflows/release.yml` (see
+[`examples/caller-github-release.yml`](examples/caller-github-release.yml)):
+
+```yaml
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  github-release:
+    uses: Scrapkit/ci-pipeline/.github/workflows/github-release.yml@v1
+```
+
+The project just needs a `CHANGELOG.md` with a section for the tag. The workflow
+extracts that section and opens the Release with it as the body, so the two can
+never drift apart. **A tag whose version has no section fails the job** rather
+than publishing a release with no notes.
+
+Both heading conventions are accepted — `## [1.2.3] - 2026-07-25` and
+`## v1.2.3 - 2026-07-25`, with or without the date. A tag carrying a suffix
+(`v1.0.0-beta.1`) is marked as a prerelease; anything else becomes the latest
+release. Re-running on a tag that already has a Release updates it in place, so
+the `workflow_dispatch` retry is safe.
+
+Two things the caller owns:
+
+- **`permissions: contents: write`.** A reusable workflow inherits the caller's
+  permissions and cannot widen them; without this the job cannot create a release.
+- **`v*.*.*`, not `v*`.** A repository that also publishes a moving major tag
+  (`v1`) must not try to release it — it has no CHANGELOG section, so the job
+  would fail on every release.
+
+### Inputs
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `tag` | `""` | Tag to release. Empty means the ref that triggered the caller. |
+| `changelog` | `CHANGELOG.md` | Path to the changelog the notes are read from. |
+| `working-directory` | `.` | Directory to operate in (contains the changelog). |
 
 ## License
 

@@ -1,0 +1,91 @@
+# Apre la GitHub Release per il tag che l'ha attivata, con le note prese dalla
+# sezione corrispondente del CHANGELOG.
+#
+#   uses: Scrapkit/ci-pipeline/.github/workflows/github-release.yml@v1
+#
+# Il caller DEVE concedere `permissions: contents: write`: un reusable workflow
+# eredita i permessi di chi lo chiama e non può ampliarli.
+#
+# Un tag la cui versione non ha una sezione nel CHANGELOG fa fallire il job,
+# invece di pubblicare una release senza note.
+name: GitHub Release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag da rilasciare. Vuoto = il ref che ha attivato il caller.
+        type: string
+        required: false
+        default: ""
+      changelog:
+        description: Percorso del CHANGELOG da cui estrarre le note.
+        type: string
+        required: false
+        default: "CHANGELOG.md"
+      working-directory:
+        description: Directory su cui operare (contiene il CHANGELOG).
+        type: string
+        required: false
+        default: "."
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Estrai le note dal CHANGELOG
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          CHANGELOG: ${{ inputs.changelog }}
+        run: |
+          TAG="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+          if [ ! -f "$CHANGELOG" ]; then
+            echo "$CHANGELOG non esiste" >&2
+            exit 1
+          fi
+
+          # Accetta le due convenzioni in uso: "## [1.2.3] - data" e
+          # "## v1.2.3 - data", con o senza data.
+          BARE="${TAG#v}"
+          ESC="$(printf '%s' "$BARE" | sed 's/[.[\*^$/]/\\&/g')"
+          awk "/^## \\[?v?${ESC}\\]?( |\$)/{f=1;next} f&&/^## /{exit} f" "$CHANGELOG" \
+            | sed -e '/./,$!d' > "$RUNNER_TEMP/notes.md"
+          # Toglie le righe vuote in coda, così il corpo finisce su contenuto vero.
+          printf '%s\n' "$(cat "$RUNNER_TEMP/notes.md")" > "$RUNNER_TEMP/notes.md"
+
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "$CHANGELOG non ha una sezione per $TAG; nessuna release senza note" >&2
+            exit 1
+          fi
+          echo "Note per $TAG:"
+          cat "$RUNNER_TEMP/notes.md"
+
+      - name: Crea o aggiorna la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Un tag con suffisso (v1.0.0-beta.1) è una prerelease.
+          case "$TAG" in
+            *-*) FLAG=--prerelease ;;
+            *)   FLAG=--latest ;;
+          esac
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --title "$TAG"
+          else
+            gh release create "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --title "$TAG" $FLAG
+          fi

@@ -1,0 +1,23 @@
+# .github/workflows/release.yml nel repo consumer.
+#
+# `v*.*.*` e non `v*`: un repo che pubblica anche un tag mobile di major (v1)
+# non deve provare a rilasciarlo — non ha una sezione nel CHANGELOG.
+#
+# `permissions: contents: write` va concesso qui: un reusable workflow eredita
+# i permessi del caller e non può ampliarli da solo.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  # Rilancia un tag il cui run è fallito, senza spostarlo. Scegli il tag come
+  # ref quando lanci il dispatch.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  github-release:
+    uses: Scrapkit/ci-pipeline/.github/workflows/github-release.yml@v1

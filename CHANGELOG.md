@@ -5,6 +5,23 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-07-25
+
+### Added
+
+- **`github-release.yml`** — opens the GitHub Release for the pushed tag, with
+  the notes taken from the tag's own CHANGELOG section. Every package was
+  keeping the "one Release per tag" rule by hand, which is how `engineering-kit`
+  v2.0.0 ended up tagged but unreleased. A tag whose version has no CHANGELOG
+  section fails the job instead of publishing a release with no notes.
+
+  Both heading conventions in use are accepted: `## [1.2.3] - date` and
+  `## v1.2.3 - date`, with or without the date.
+
+  The caller grants `permissions: contents: write` and filters on `v*.*.*` — a
+  repository that also publishes a moving major tag must not try to release it.
+  See [`examples/caller-github-release.yml`](examples/caller-github-release.yml).
+
 ## [1.0.1] - 2026-07-25
 
 ### Fixed
