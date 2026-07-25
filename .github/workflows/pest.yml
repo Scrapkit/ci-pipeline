@@ -4,7 +4,7 @@ name: Pest
 # The project owns its own Pest setup (pestphp/pest in require-dev plus its
 # Pest.php / phpunit.xml); this workflow just installs deps and runs it.
 # Call it from a consumer repo with:
-#   uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@main
+#   uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@v1
 on:
   workflow_call:
     inputs:

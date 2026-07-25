@@ -3,7 +3,7 @@ name: PHPStan
 # Reusable workflow: runs PHPStan against a PHP project.
 # The project owns its own PHPStan config and dependencies; this workflow just
 # installs them and runs phpstan. Call it from a consumer repo with:
-#   uses: Scrapkit/ci-pipeline/.github/workflows/phpstan.yml@main
+#   uses: Scrapkit/ci-pipeline/.github/workflows/phpstan.yml@v1
 on:
   workflow_call:
     inputs:

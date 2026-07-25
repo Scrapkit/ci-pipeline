@@ -3,7 +3,7 @@ name: JS ESLint
 # Reusable workflow: runs ESLint against a JavaScript/TypeScript project.
 # The project owns its own ESLint config and dependencies; this workflow just
 # installs them and runs eslint. Call it from a consumer repo with:
-#   uses: Scrapkit/ci-pipeline/.github/workflows/js-eslint.yml@main
+#   uses: Scrapkit/ci-pipeline/.github/workflows/js-eslint.yml@v1
 on:
   workflow_call:
     inputs:

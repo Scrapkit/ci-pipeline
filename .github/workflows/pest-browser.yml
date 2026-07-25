@@ -5,7 +5,7 @@ name: Pest Browser
 # stack: PHP + Composer deps, built Vite assets (real JS, no withoutVite), a
 # Playwright browser, and optionally a database. Call it from a consumer repo
 # with:
-#   uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@main
+#   uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@v1
 on:
   workflow_call:
     inputs:

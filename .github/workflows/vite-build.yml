@@ -10,7 +10,7 @@ name: Vite Build
 # artisan (e.g. Wayfinder's `wayfinder:generate`) can run during the build.
 #
 # Call it from a consumer repo with:
-#   uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@main
+#   uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@v1
 on:
   workflow_call:
     inputs:

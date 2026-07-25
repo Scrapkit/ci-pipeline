@@ -4,7 +4,7 @@ name: Playwright
 # project. The project owns its own Playwright config and dependencies; this
 # workflow just installs them (browsers included) and runs the tests. Call it
 # from a consumer repo with:
-#   uses: Scrapkit/ci-pipeline/.github/workflows/playwright.yml@main
+#   uses: Scrapkit/ci-pipeline/.github/workflows/playwright.yml@v1
 on:
   workflow_call:
     inputs:

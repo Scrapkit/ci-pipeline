@@ -4,7 +4,7 @@ name: Pint Check
 # The project owns its own Pint config (pint.json) and dependencies; this
 # workflow just installs them and runs pint --test. Call it from a consumer
 # repo with:
-#   uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@main
+#   uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@v1
 on:
   workflow_call:
     inputs:
