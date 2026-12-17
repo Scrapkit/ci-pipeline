@@ -27,13 +27,4 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         FALLBACK: ${{ inputs.fallback }}
-      # Assigned first, so a failing script fails the step (inside echo's
-      # argument its exit status would be lost). The script's stderr (errors,
-      # the floor warning) is replayed on stdout, where the runner turns
-      # ::warning:: lines into annotations.
-      run: |
-        set -euo pipefail
-        messages=$(mktemp)
-        version=$(bash "$GITHUB_ACTION_PATH/resolve-php.sh" 2>"$messages") || { cat "$messages"; exit 1; }
-        cat "$messages"
-        echo "version=$version" >> "$GITHUB_OUTPUT"
+      run: bash "$GITHUB_ACTION_PATH/action.sh"

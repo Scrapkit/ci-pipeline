@@ -29,10 +29,14 @@ jobs:
       - name: Run the resolve-php cases
         run: tests/resolve-php/run.sh
 
+      - name: Run the action step tests
+        run: tests/action.sh
+
       - name: Check the workflows use the shared action
         run: tests/workflows.sh
 
-      # The script is covered above; this checks the action wrapper around it.
+      # The script and the step are covered above; this checks action.yml
+      # wires them up (inputs, working directory, output).
       - name: Resolve through the action
         id: php
         uses: ./.github/actions/resolve-php
@@ -46,20 +50,6 @@ jobs:
         run: |
           echo "resolved: $VERSION"
           test "$VERSION" = "8.3"
-
-      # A script failure must fail the step, not hand setup-php an empty version.
-      - name: Resolve an invalid composer.json
-        id: invalid
-        continue-on-error: true
-        uses: ./.github/actions/resolve-php
-        with:
-          working-directory: tests/resolve-php/invalid-composer-json
-          fallback: "8.4"
-
-      - name: Assert the action failed
-        env:
-          OUTCOME: ${{ steps.invalid.outcome }}
-        run: test "$OUTCOME" = "failure"
 
   # End to end: a reusable workflow checks out ci-pipeline at its own commit
   # (job.workflow_sha) and resolves PHP through the shared action.
