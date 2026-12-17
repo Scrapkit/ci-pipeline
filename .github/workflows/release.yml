@@ -4,13 +4,25 @@ on:
   push:
     tags:
       - "v*.*.*"
-  # Rilancia un tag il cui run è fallito, senza spostarlo. Scegli il tag come
-  # ref quando lanci il dispatch.
+  # Reruns a release whose run failed. Pick the tag as the ref to rerun it
+  # with the tag's own code; to get past a bug in github-release.yml, pick
+  # main (once fixed) as the ref and give the tag here.
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to release; empty for the ref the run is started from.
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
 jobs:
+  # Called locally, not at @v2: a release runs the github-release.yml it
+  # releases, so new code is tried on this repository's own release before
+  # v2 moves to it and consumer projects run it.
   github-release:
-    uses: Scrapkit/ci-pipeline/.github/workflows/github-release.yml@v2
+    uses: ./.github/workflows/github-release.yml
+    with:
+      tag: ${{ inputs.tag }}
