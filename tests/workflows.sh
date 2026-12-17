@@ -13,7 +13,8 @@
 # itself.
 #
 # The GitHub Release workflow must take its notes from the shared action and
-# never parse the changelog itself.
+# never parse the changelog itself, and this repository's release.yml must
+# call it locally, so a release runs the code it releases.
 #
 # Every workflow that runs a test database (it has a database-version input)
 # must describe it with the shared action, in the database job below, build
@@ -233,5 +234,13 @@ code=$(line_of "$wf" 'name: Checkout code')
 ours=$(line_of "$wf" 'path: .ci-pipeline')
 [ "$code" -gt 0 ] && [ "$code" -lt "$ours" ] || problems+=("checks out the code after ci-pipeline, which removes it")
 report "notes $wf"
+
+# This repository releases itself with the github-release.yml it releases,
+# never with one at a tag.
+problems=()
+wf=release.yml
+[ "$(grep -cE 'uses: .*github-release\.yml' "$wf")" -eq "$(grep -cx '    uses: ./.github/workflows/github-release.yml' "$wf")" ] || problems+=("calls github-release.yml other than locally")
+grep -qx '    uses: ./.github/workflows/github-release.yml' "$wf" || problems+=("does not call the local github-release.yml")
+report "self $wf"
 
 exit "$fail"
