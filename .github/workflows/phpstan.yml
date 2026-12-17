@@ -29,7 +29,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      # The PHP resolution lives in an action of this repo, checked out at the
+      # PHP project setup lives in an action of this repo, checked out at the
       # very commit this workflow runs from (docs/adr/0001).
       - name: Checkout ci-pipeline
         uses: actions/checkout@v5
@@ -41,9 +41,8 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
-      - name: Resolve PHP version
-        id: php
-        uses: ./.ci-pipeline/.github/actions/resolve-php
+      - name: Set up PHP project
+        uses: ./.ci-pipeline/.github/actions/setup-php-project
         with:
           working-directory: ${{ inputs.working-directory }}
           fallback: ${{ inputs.php-version }}
@@ -51,30 +50,6 @@ jobs:
       # Gone before any tool scans the workspace (Tailwind reads every file).
       - name: Remove ci-pipeline checkout
         run: rm -rf .ci-pipeline
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ steps.php.outputs.version }}
-          coverage: none
-          tools: composer
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        shell: bash
-        working-directory: ${{ inputs.working-directory }}
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ runner.os }}-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory)) }}
-          restore-keys: composer-${{ runner.os }}-
-
-      - name: Install dependencies
-        working-directory: ${{ inputs.working-directory }}
-        run: composer install --no-interaction --no-progress --prefer-dist
 
       - name: Run PHPStan
         working-directory: ${{ inputs.working-directory }}

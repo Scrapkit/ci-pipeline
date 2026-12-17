@@ -39,8 +39,9 @@ Browser, Vite Build for Laravel projects) picks the version the same way:
    never under a pinned major.
 
 A project that has to stay on an older PHP stays on `@v1`. The logic lives in
-[`.github/actions/resolve-php`](.github/actions/resolve-php), which the workflows
-check out at their own commit — see
+[`.github/actions/setup-php-project`](.github/actions/setup-php-project), which also
+installs PHP and the Composer dependencies, and which the workflows check out at
+their own commit — see
 [ADR 0001](docs/adr/0001-shared-action-checked-out-at-workflow-sha.md).
 
 ## Using the ESLint workflow

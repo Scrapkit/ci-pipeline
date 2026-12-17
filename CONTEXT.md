@@ -31,3 +31,8 @@ _Avoid_: minimum version, min PHP
 **Fallback PHP version**:
 The PHP version a workflow runs on when the consumer project declares none.
 _Avoid_: default PHP
+
+**PHP project setup**:
+Getting a consumer project ready to run a PHP tool: PHP at the version it resolves to,
+with the project's Composer dependencies installed.
+_Avoid_: PHP install, environment setup
