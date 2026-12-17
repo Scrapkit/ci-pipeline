@@ -20,10 +20,14 @@
 # its one service from that job's outputs, word for word, and pass the DB_*
 # variables only through the connection output.
 #
-# The Pest wrappers (pest.yml, pest-browser.yml) are the public interface of
-# the internal _pest.yml: one job that calls it, passing every input of theirs
-# through as it is and saying whether the suite is a browser one. The checks
-# above apply to _pest.yml, not to them.
+# A wrapper (any workflow that calls an internal _*.yml) is the public
+# interface of that internal workflow: one job that calls it and runs no steps,
+# using every input of its own (passed through, or inside the command it
+# hands over), passing php-version and node-version as they are, empty by
+# default, and setting nothing up itself. The Pest wrappers (pest.yml,
+# pest-browser.yml) pass every input through by name and say whether the
+# suite is a browser one. The PHP, Node and database checks above apply to the
+# internal workflows, not to the wrappers.
 #
 # Every workflow that uses the shared actions checks ci-pipeline out at its
 # own commit and moves it out of the workspace with the two steps below, word
@@ -114,8 +118,9 @@ report() { # report <workflow>
   fi
 }
 
-# The Pest wrappers: they set nothing up themselves, _pest.yml does.
-wrappers="pest.yml pest-browser.yml"
+# The wrappers: they set nothing up themselves, the internal workflow does.
+internal_call='^    uses: \./\.github/workflows/_[a-z-]+\.yml$'
+wrappers=$(grep -lE "$internal_call" *.yml | tr '\n' ' ')
 is_wrapper() { [[ " $wrappers " == *" $1 "* ]]; }
 
 checked=0
@@ -139,8 +144,8 @@ for wf in $(grep -l '^      php-version:' *.yml); do
   report "php  $wf"
 done
 # Guards the selection itself: if the input is renamed, nothing is checked.
-if [ "$checked" -eq 0 ]; then
-  echo "FAIL no workflow has a php-version input"
+if [ "$checked" -lt 4 ]; then
+  echo "FAIL fewer than four workflows set PHP up (_pest, _php-tool, rector-check, vite-build)"
   fail=1
 fi
 
@@ -158,8 +163,8 @@ for wf in $(grep -l '^      node-version:' *.yml); do
   grep -qx '          fallback: ${{ inputs.node-version }}' "$wf" || problems+=("does not pass node-version as the fallback")
   report "node $wf"
 done
-if [ "$checked" -eq 0 ]; then
-  echo "FAIL no workflow has a node-version input"
+if [ "$checked" -lt 3 ]; then
+  echo "FAIL fewer than three workflows set Node up (_node-tool, _pest, vite-build)"
   fail=1
 fi
 
@@ -183,22 +188,40 @@ fi
 
 for wf in $wrappers; do
   problems=()
-  [ "$(grep -cx '    uses: ./.github/workflows/_pest.yml' "$wf")" -eq 1 ] || problems+=("does not call _pest.yml exactly once")
+  internal=$(grep -E "$internal_call" "$wf" | sed 's|.*/||')
+  [ "$(grep -cE "$internal_call" "$wf")" -eq 1 ] || problems+=("does not call exactly one internal workflow")
+  [[ "$wf" == _* ]] && problems+=("is internal itself")
+  [ -f "$internal" ] || problems+=("calls $internal, which does not exist")
   [ "$(sed -n '/^jobs:$/,$p' "$wf" | grep -cE '^  [a-z][a-z-]*:$')" -eq 1 ] || problems+=("has more than the one job")
   grep -q '^    steps:' "$wf" && problems+=("runs steps itself")
-  grep -qxE '      browser: (true|false)' "$wf" || problems+=("does not say whether the suite is a browser one")
+  grep -qE 'setup-php|setup-node|composer install|\bnpm (ci|install|i)\b|\.ci-pipeline' "$wf" && problems+=("sets something up itself")
   for input in $(sed -n '/^    inputs:$/,/^jobs:$/p' "$wf" | sed -n 's/^      \([a-z][a-z-]*\):$/\1/p'); do
-    grep -qxF "      $input: \${{ inputs.$input }}" "$wf" || problems+=("does not pass $input through")
+    grep -qF "\${{ inputs.$input }}" "$wf" || problems+=("does not use input $input")
   done
   for input in php-version node-version; do
     grep -q "^      $input:\$" "$wf" || continue
     grep -A4 "^      $input:\$" "$wf" | grep -qx '        default: ""' || problems+=("$input default is not empty")
+    grep -qxF "      $input: \${{ inputs.$input }}" "$wf" || problems+=("does not pass $input through")
   done
-  report "pest $wf"
+  if [ "$internal" = _pest.yml ]; then
+    grep -qxE '      browser: (true|false)' "$wf" || problems+=("does not say whether the suite is a browser one")
+    for input in $(sed -n '/^    inputs:$/,/^jobs:$/p' "$wf" | sed -n 's/^      \([a-z][a-z-]*\):$/\1/p'); do
+      grep -qxF "      $input: \${{ inputs.$input }}" "$wf" || problems+=("does not pass $input through")
+    done
+  fi
+  report "wrap $wf"
 done
-# Every workflow that calls _pest.yml is a wrapper checked above.
-for wf in $(grep -lE 'uses: \./\.github/workflows/_pest\.yml' *.yml); do
-  [ "$wf" = _pest.yml ] || is_wrapper "$wf" || { echo "FAIL $wf calls the internal _pest.yml"; fail=1; }
+# Guards the selection: the six tools and the two Pest suites.
+if [ "$(wc -w <<<"$wrappers")" -lt 8 ]; then
+  echo "FAIL fewer than eight wrappers call an internal workflow"
+  fail=1
+fi
+# Every internal workflow has a wrapper, and no workflow calls one otherwise.
+for wf in _*.yml; do
+  grep -qE "^    uses: \./\.github/workflows/$wf\$" $wrappers || { echo "FAIL $wf has no wrapper"; fail=1; }
+done
+for wf in $(grep -lE 'uses: \./\.github/workflows/_' *.yml); do
+  is_wrapper "$wf" || { echo "FAIL $wf calls an internal workflow without being a wrapper"; fail=1; }
 done
 
 problems=()

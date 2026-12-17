@@ -24,9 +24,12 @@ workflows just _run_ it.
 Reference a workflow by its moving major tag (`@v2`); pin an exact release
 (`@v2.0.0`) only when you need to hold one back.
 
-Pest and Pest Browser both run their jobs through `.github/workflows/_pest.yml`.
-It is internal: call `pest.yml` or `pest-browser.yml`, never `_pest.yml` itself,
-whose inputs may change in any release.
+Some workflows run their jobs through an internal workflow, shared with others of
+their family: Pest and Pest Browser through `_pest.yml`, PHPStan and Pint Check
+through `_php-tool.yml`, ESLint, Prettier Check, Vitest and Playwright through
+`_node-tool.yml`. Call the public workflow, never a file whose name starts with
+`_`: its inputs may change in any release. Their checks have one more level,
+named after the public workflow, e.g. `<your job> / ESLint / Run ESLint`.
 
 ## Runners
 
