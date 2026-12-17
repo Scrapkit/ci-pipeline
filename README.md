@@ -44,6 +44,24 @@ installs PHP and the Composer dependencies, and which the workflows check out at
 their own commit — see
 [ADR 0001](docs/adr/0001-shared-action-checked-out-at-workflow-sha.md).
 
+## Node version
+
+Every workflow that runs on Node (ESLint, Prettier Check, Vitest, Playwright, Vite
+Build, Pest Browser) picks the version the same way:
+
+1. **Declared Node version** — from the first of `.nvmrc`, `.node-version`, and a
+   `package.json` that names a Node version in `volta.node`, `devEngines.runtime`
+   (the `node` entry), `engines.node` or `volta.extends`. Ranges and aliases
+   (`>=24`, `lts/*`) are resolved by `actions/setup-node`.
+2. **Fallback Node version** — the `node-version` input (`26`, the current LTS),
+   when the project declares none. A `package.json` with only `engines.npm`, or
+   `@types/node` in its dependencies, declares none.
+
+The choice lives in [`.github/actions/resolve-node`](.github/actions/resolve-node),
+checked out like the PHP action; Node itself is set up by `actions/setup-node` in
+each workflow, with its npm cache, followed by `npm ci` (a
+`package-lock.json` is required).
+
 ## Using the ESLint workflow
 
 In a consumer project, add `.github/workflows/lint.yml` (see
@@ -77,7 +95,7 @@ The project just needs its own ESLint setup — `eslint` and its config/plugins 
 | Input               | Default | Description                                                                                                      |
 | ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`     | Directory to lint (contains `package.json` / lockfile).                                                          |
-| `node-version`      | `22`    | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
+| `node-version`      | `26`    | Fallback Node version, used only when the project declares none (see [Node version](#node-version)).             |
 | `max-warnings`      | `0`     | Max ESLint warnings allowed before the job fails.                                                                |
 
 ## Using the Vitest workflow
@@ -111,7 +129,7 @@ optional `vitest.config.ts`. The workflow runs `npm ci` and `npx vitest run` for
 | Input               | Default | Description                                                                                                      |
 | ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`     | Directory to test (contains `package.json` / lockfile).                                                          |
-| `node-version`      | `22`    | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
+| `node-version`      | `26`    | Fallback Node version, used only when the project declares none (see [Node version](#node-version)).             |
 
 ## Using the Pest workflow
 
@@ -190,7 +208,7 @@ The project just needs its own Playwright setup — `@playwright/test` in
 | Input               | Default | Description                                                                                                      |
 | ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`     | Directory to test (contains `package.json` / lockfile).                                                          |
-| `node-version`      | `22`    | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
+| `node-version`      | `26`    | Fallback Node version, used only when the project declares none (see [Node version](#node-version)).             |
 
 ## Using the Prettier workflow
 
@@ -223,7 +241,7 @@ plus its config (`.prettierrc`, `prettier.config.js`, …). The workflow runs
 | Input               | Default | Description                                                                                                        |
 | ------------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
 | `working-directory` | `.`     | Directory to check (contains `package.json` / lockfile).                                                            |
-| `node-version`      | `22`    | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present.   |
+| `node-version`      | `26`    | Fallback Node version, used only when the project declares none (see [Node version](#node-version)).               |
 
 ## Using the Pint workflow
 
@@ -365,7 +383,7 @@ build so such generated code already exists.
 | Input               | Default       | Description                                                                                                      |
 | ------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`           | Directory to build (contains `package.json` / lockfile).                                                         |
-| `node-version`      | `22`          | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
+| `node-version`      | `26`          | Fallback Node version, used only when the project declares none (see [Node version](#node-version)).             |
 | `php-version` | `8.4` | Fallback PHP version for Laravel projects, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
 | `build-script`      | `build`       | npm script that runs the production build.                                                                       |
 | `type-check-script` | `types:check` | npm script that runs the TypeScript type check. Pass an empty string to skip it.                                 |
@@ -415,7 +433,7 @@ Run other browsers locally with `vendor/bin/pest tests/Browser --browser firefox
 | ------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`            | Directory to test (contains `composer.json` / `package.json`).                                                   |
 | `php-version` | `8.4` | Fallback PHP version, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
-| `node-version`      | `22`           | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
+| `node-version`      | `26`           | Fallback Node version, used only when the project declares none (see [Node version](#node-version)).             |
 | `database`          | `none`         | Set to `mariadb` to start a MariaDB service with a `testing` database.                                           |
 | `suite-path`        | `tests/Browser`| Path of the browser test suite passed to Pest.                                                                   |
 

@@ -27,7 +27,7 @@ jobs:
       # All inputs are optional. Node and PHP versions are auto-detected from
       # the project (PHP never below the 8.3 floor); the values below are only
       # fallbacks.
-      node-version: "22"
+      node-version: "26"
       php-version: "8.4"
       # The type check runs after the build (so generated code, like
       # Wayfinder's, already exists). Pass an empty string to skip it.

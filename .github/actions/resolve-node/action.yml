@@ -1,0 +1,37 @@
+name: Resolve Node version
+description: >-
+  Picks where actions/setup-node takes a consumer project's Node version from:
+  the file that declares it (.nvmrc, .node-version or package.json), else the
+  fallback. Sets exactly one of the two outputs; pass both to setup-node.
+  Internal to Scrapkit/ci-pipeline: the workflows check it out at their own
+  commit (see docs/adr/0001-shared-action-checked-out-at-workflow-sha.md).
+  It cannot install Node itself: setup-node has a post step, which the runner
+  would look for here after the workflow has removed this directory.
+
+inputs:
+  working-directory:
+    description: Directory of the consumer project (contains package.json).
+    required: false
+    default: "."
+  fallback:
+    description: Fallback Node version, used when the project declares none.
+    required: true
+
+outputs:
+  file:
+    description: The file declaring the Node version, from the workspace root (for node-version-file); empty when none.
+    value: ${{ steps.resolve.outputs.file }}
+  version:
+    description: The fallback Node version when the project declares none (for node-version); empty otherwise.
+    value: ${{ steps.resolve.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - id: resolve
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        WD: ${{ inputs.working-directory }}
+        FALLBACK: ${{ inputs.fallback }}
+      run: bash "$GITHUB_ACTION_PATH/action.sh"

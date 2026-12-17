@@ -36,3 +36,16 @@ _Avoid_: default PHP
 Getting a consumer project ready to run a PHP tool: PHP at the version it resolves to,
 with the project's Composer dependencies installed.
 _Avoid_: PHP install, environment setup
+
+## Node version
+
+**Declared Node version**:
+The Node version a consumer project asks for: in the first of `.nvmrc`, `.node-version`
+and `package.json` (`volta.node`, the `node` entry of `devEngines.runtime`,
+`engines.node`, `volta.extends`). It may be a range or an alias; `actions/setup-node`
+turns it into a version.
+_Avoid_: required version, engines version
+
+**Fallback Node version**:
+The Node version a workflow runs on when the consumer project declares none.
+_Avoid_: default Node

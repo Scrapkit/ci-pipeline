@@ -1,18 +1,24 @@
-name: prettier-check
+name: Prettier Check
 
+# Reusable workflow: checks a JavaScript/TypeScript project's formatting with
+# Prettier, in verify mode only: it fails if Prettier would change a file and
+# never writes to the project. The project owns its own Prettier config and
+# dependencies; this workflow just installs them and runs the check. Call it
+# from a consumer repo with:
+#   uses: Scrapkit/ci-pipeline/.github/workflows/prettier-check.yml@v2
 on:
   workflow_call:
     inputs:
       working-directory:
-        description: Directory su cui operare (contiene i file di progetto).
+        description: Directory to check (contains package.json / lockfile).
         type: string
         required: false
         default: "."
       node-version:
-        description: Versione Node di fallback (usata solo se il progetto non ne dichiara una).
+        description: Fallback Node.js version (used only if the project declares none).
         type: string
         required: false
-        default: "22"
+        default: "26"
 
 jobs:
   prettier-check:
@@ -25,25 +31,34 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Detect Node version source
-        id: detect-node
-        working-directory: ${{ inputs.working-directory }}
-        run: |
-          if [ -f .nvmrc ]; then
-            echo "version-file=${{ inputs.working-directory }}/.nvmrc" >> "$GITHUB_OUTPUT"
-          elif [ -f .node-version ]; then
-            echo "version-file=${{ inputs.working-directory }}/.node-version" >> "$GITHUB_OUTPUT"
-          elif [ -f package.json ] && grep -q '"node"' package.json; then
-            echo "version-file=${{ inputs.working-directory }}/package.json" >> "$GITHUB_OUTPUT"
-          else
-            echo "version-file=" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Setup Node
-        uses: actions/setup-node@v5
+      # Node version resolution lives in an action of this repo, checked out
+      # at the very commit this workflow runs from (docs/adr/0001).
+      - name: Checkout ci-pipeline
+        uses: actions/checkout@v5
         with:
-          node-version-file: ${{ steps.detect-node.outputs.version-file }}
-          node-version: ${{ steps.detect-node.outputs.version-file == '' && inputs.node-version || '' }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-pipeline
+          sparse-checkout: .github/actions/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Resolve Node version
+        id: node
+        uses: ./.ci-pipeline/.github/actions/resolve-node
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          fallback: ${{ inputs.node-version }}
+
+      # Gone before any tool scans the workspace.
+      - name: Remove ci-pipeline checkout
+        run: rm -rf .ci-pipeline
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          node-version-file: ${{ steps.node.outputs.file }}
           cache: npm
           cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
 

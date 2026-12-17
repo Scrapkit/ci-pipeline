@@ -5,6 +5,36 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **The fallback Node version is now 26**, the current LTS, instead of 22, in
+  ESLint, Prettier Check, Vitest, Playwright, Vite Build and Pest Browser. It
+  applies only to consumer projects that declare no Node version: to stay on
+  22, add an `.nvmrc` with `22` or pass `node-version: "22"`.
+- The Node workflows resolve the Node version through one shared action,
+  `.github/actions/resolve-node`, checked out like the PHP one, and set Node up
+  with `actions/setup-node@v6` instead of v5. Workflows that only run on Node
+  now check out `ci-pipeline` too, for a few seconds.
+- A `package.json` declaring its Node version in `devEngines.runtime` is now
+  read.
+- Prettier Check is now named `Prettier Check` and documented like the other
+  workflows, and its example caller matches the README; its job name, and so
+  its status check, is unchanged.
+- The example callers pass `node-version: "26"`: copied as they were, they
+  kept consumer projects on the old fallback.
+
+### Fixed
+
+- **A `package.json` with an `engines` field but no `engines.node`** (say only
+  `engines.npm`) was passed to setup-node as the declared Node version: finding
+  none, setup-node warned and left the runner's preinstalled Node in place,
+  ignoring the fallback. Such a project now runs on the fallback Node version.
+- Prettier Check did the same with any `package.json` containing `"node"`, such
+  as one depending on `@types/node`. It now resolves the version like the
+  other workflows.
+
 ## [2.0.2] - 2026-12-17
 
 ### Fixed
