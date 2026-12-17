@@ -15,15 +15,15 @@ on:
         required: false
         default: "."
       php-version:
-        description: Fallback PHP version, used only if the project declares none (never below the 8.3 floor).
+        description: Fallback PHP version, used only if the project declares none; empty for the workflows' own fallback PHP version (see the README). Never below the 8.3 floor.
         type: string
         required: false
-        default: "8.4"
+        default: ""
       node-version:
-        description: Fallback Node.js version (used only if the project declares none).
+        description: Fallback Node.js version, used only if the project declares none; empty for the workflows' own fallback Node version (see the README).
         type: string
         required: false
-        default: "26"
+        default: ""
       database:
         description: Optional database service to run next to the tests ("none", "mariadb", "mysql" or "postgres"). It serves a `testing` database on 127.0.0.1 at the engine's standard port (3306, or 5432 for postgres), with no password (user root, or postgres), matching Sail's testing-database convention, and the DB_* env vars point the tests at it.
         type: string

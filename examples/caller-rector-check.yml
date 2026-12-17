@@ -21,12 +21,13 @@ on:
 jobs:
   rector:
     uses: Scrapkit/ci-pipeline/.github/workflows/rector-check.yml@v2
-    with:
-      # All inputs are optional. The PHP version is auto-detected from the
-      # project (composer.json config.platform.php, else require.php) and
-      # never goes below the 8.3 floor; php-version below is only the
-      # fallback.
-      php-version: "8.4"
+    # with:
+      # All inputs are optional: uncomment `with:` and the ones you need.
+      # The PHP version is auto-detected from the project (composer.json
+      # config.platform.php, else require.php) and never goes below the 8.3
+      # floor; when it declares none, the workflows' own fallback applies (see
+      # the README). Uncomment to pick another fallback:
+      # php-version: "8.5"
       # Only if rector.php sets withCache(cacheDirectory: ...): point this at
       # the same directory so the Rector cache survives between runs.
       # cache-directory: "/tmp/rector"

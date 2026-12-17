@@ -5,14 +5,17 @@
 #   1. Declared Node version: the first of .nvmrc, .node-version, and a
 #      package.json that names a Node version in a field setup-node reads
 #      (volta.node, devEngines.runtime for node, engines.node, volta.extends).
-#   2. None declared: `version $FALLBACK` (the workflow's node-version input).
+#   2. None declared: `version` and the fallback Node version, $FALLBACK_NODE
+#      below (the current LTS, bumped by hand with a release), or $FALLBACK
+#      when not empty (the workflow's node-version input).
 #
 # The version itself (ranges, aliases such as lts/*) is left to setup-node. A
 # package.json that declares no Node version must not be passed to it: finding
 # none, setup-node only warns and leaves the runner's preinstalled Node.
 set -euo pipefail
 
-: "${FALLBACK:?FALLBACK must be set}"
+FALLBACK_NODE="26"
+FALLBACK=${FALLBACK:-$FALLBACK_NODE}
 
 if [ -f .nvmrc ]; then echo "file .nvmrc"; exit 0; fi
 if [ -f .node-version ]; then echo "file .node-version"; exit 0; fi

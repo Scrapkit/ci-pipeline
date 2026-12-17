@@ -5,14 +5,17 @@
 #   1. Declared PHP version: composer.json#config.platform.php if set, else the
 #      lowest version of the newest branch require.php allows — upper bounds
 #      dropped, so "^8.3 || ^8.5" gives 8.5 and ">= 8.4 < 8.6" gives 8.4.
-#   2. None declared: $FALLBACK (the workflow's php-version input).
+#   2. None declared: the fallback PHP version, $FALLBACK_PHP below, or
+#      $FALLBACK when not empty (the workflow's php-version input).
 #   3. Anything below the PHP floor is raised to it.
 #
-# The floor moves only with a major release of the workflows (see CONTEXT.md).
+# The floor moves only with a major release of the workflows (see CONTEXT.md);
+# the fallback is bumped by hand, with a release.
 set -euo pipefail
 
 FLOOR="8.3"
-: "${FALLBACK:?FALLBACK must be set}"
+FALLBACK_PHP="8.4"
+FALLBACK=${FALLBACK:-$FALLBACK_PHP}
 
 # Every version in the text, as major.minor: "8" -> 8.0, "8.4.10" -> 8.4.
 versions() {

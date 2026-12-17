@@ -20,15 +20,15 @@ on:
         required: false
         default: "."
       node-version:
-        description: Fallback Node.js version (used only if the project declares none).
+        description: Fallback Node.js version, used only if the project declares none; empty for the workflows' own fallback Node version (see the README).
         type: string
         required: false
-        default: "26"
+        default: ""
       php-version:
-        description: Fallback PHP version for Laravel projects, used only if the project declares none (never below the 8.3 floor).
+        description: Fallback PHP version for Laravel projects, used only if the project declares none; empty for the workflows' own fallback PHP version (see the README). Never below the 8.3 floor.
         type: string
         required: false
-        default: "8.4"
+        default: ""
       build-script:
         description: npm script that runs the production build.
         type: string

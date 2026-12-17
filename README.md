@@ -32,8 +32,9 @@ Browser, Vite Build for Laravel projects) picks the version the same way:
 1. **Declared PHP version** — `composer.json#config.platform.php` if set, else the
    lowest version of the newest branch `require.php` allows. `^8.3 || ^8.5` gives
    8.5, `>= 8.4 < 8.6` gives 8.4.
-2. **Fallback PHP version** — the `php-version` input (`8.4`), when the project
-   declares none.
+2. **Fallback PHP version** — **8.4**, when the project declares none; bumped by
+   hand with a release. A project can pick another with the `php-version` input;
+   left empty, the default, the workflows' own applies.
 3. **PHP floor** — nothing runs below **8.3**: a lower version is raised to it, with
    a warning annotation on the run. The floor moves only with a new major (`v3`, …),
    never under a pinned major.
@@ -54,8 +55,10 @@ Build, Pest Browser) picks the version the same way:
    `package.json` that names a Node version in `volta.node`, `devEngines.runtime`
    (the `node` entry), `engines.node` or `volta.extends`. Ranges and aliases
    (`>=24`, `lts/*`) are resolved by `actions/setup-node`.
-2. **Fallback Node version** — the `node-version` input (`26`, the current LTS),
-   when the project declares none. A `package.json` with only `engines.npm`, or
+2. **Fallback Node version** — **26**, the current LTS, when the project
+   declares none; bumped with a release when the next LTS comes out. A project
+   can pick another with the `node-version` input; left empty, the default, the
+   workflows' own applies. A `package.json` with only `engines.npm`, or
    `@types/node` in its dependencies, declares none.
 
 The choice lives in [`.github/actions/resolve-node`](.github/actions/resolve-node),
@@ -96,7 +99,7 @@ The project just needs its own ESLint setup — `eslint` and its config/plugins 
 | Input               | Default | Description                                                                                                      |
 | ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`     | Directory to lint (contains `package.json` / lockfile).                                                          |
-| `node-version`      | `26`    | Fallback Node version, used only when the project declares none (see [Node version](#node-version)).             |
+| `node-version`      | empty  | Fallback Node version, used only when the project declares none; empty for the workflows' own (see [Node version](#node-version)). |
 | `max-warnings`      | `0`     | Max ESLint warnings allowed before the job fails.                                                                |
 
 ## Using the Vitest workflow
@@ -130,7 +133,7 @@ optional `vitest.config.ts`. The workflow runs `npm ci` and `npx vitest run` for
 | Input               | Default | Description                                                                                                      |
 | ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`     | Directory to test (contains `package.json` / lockfile).                                                          |
-| `node-version`      | `26`    | Fallback Node version, used only when the project declares none (see [Node version](#node-version)).             |
+| `node-version`      | empty  | Fallback Node version, used only when the project declares none; empty for the workflows' own (see [Node version](#node-version)). |
 
 ## Using the Pest workflow
 
@@ -193,7 +196,7 @@ starts (a job's services can't come from a shared action).
 | Input               | Default | Description                                                                        |
 | ------------------- | ------- | ---------------------------------------------------------------------------------- |
 | `working-directory` | `.`     | Directory to test (contains `composer.json` / `composer.lock`).                    |
-| `php-version` | `8.4` | Fallback PHP version, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
+| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
 | `database`          | `none`  | `mariadb`, `mysql` or `postgres` to start that service with a `testing` database (see [Test database](#test-database)). |
 | `database-version`  | (empty) | Image tag of the database; empty for the engine's default.                         |
 
@@ -230,7 +233,7 @@ The project just needs its own Playwright setup — `@playwright/test` in
 | Input               | Default | Description                                                                                                      |
 | ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`     | Directory to test (contains `package.json` / lockfile).                                                          |
-| `node-version`      | `26`    | Fallback Node version, used only when the project declares none (see [Node version](#node-version)).             |
+| `node-version`      | empty  | Fallback Node version, used only when the project declares none; empty for the workflows' own (see [Node version](#node-version)). |
 
 ## Using the Prettier workflow
 
@@ -263,7 +266,7 @@ plus its config (`.prettierrc`, `prettier.config.js`, …). The workflow runs
 | Input               | Default | Description                                                                                                        |
 | ------------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
 | `working-directory` | `.`     | Directory to check (contains `package.json` / lockfile).                                                            |
-| `node-version`      | `26`    | Fallback Node version, used only when the project declares none (see [Node version](#node-version)).               |
+| `node-version`      | empty  | Fallback Node version, used only when the project declares none; empty for the workflows' own (see [Node version](#node-version)). |
 
 ## Using the Pint workflow
 
@@ -292,7 +295,7 @@ modifying files).
 | Input | Default | Description |
 | --- | --- | --- |
 | `working-directory` | `.` | Directory to check (contains `composer.json` / lockfile). |
-| `php-version` | `8.4` | Fallback PHP version, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
+| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
 
 ## Using the Rector Check workflow
 
@@ -333,7 +336,7 @@ in with `withCache(cacheClass: FileCacheStorage::class)`; 2.6.0–2.6.2 cannot.
 | Input | Default | Description |
 | --- | --- | --- |
 | `working-directory` | `.` | Directory to check (contains `composer.json` / lockfile). |
-| `php-version` | `8.4` | Fallback PHP version, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
+| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
 | `cache-directory` | `/tmp/rector_cached_files` | Rector's cache directory (relative to `working-directory`). Set it only when `rector.php` sets its own with `withCache()`. |
 
 ## Using the PHPStan workflow
@@ -362,7 +365,7 @@ in `require-dev`, plus a `phpstan.neon`. The workflow runs `composer install` an
 | Input | Default | Description |
 | --- | --- | --- |
 | `working-directory` | `.` | Directory to analyse (contains `composer.json` / `composer.lock`). |
-| `php-version` | `8.4` | Fallback PHP version, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
+| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
 
 ## Using the Vite Build workflow
 
@@ -406,8 +409,8 @@ exists.
 | Input               | Default       | Description                                                                                                      |
 | ------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`           | Directory to build (contains `package.json` / lockfile).                                                         |
-| `node-version`      | `26`          | Fallback Node version, used only when the project declares none (see [Node version](#node-version)).             |
-| `php-version` | `8.4` | Fallback PHP version for Laravel projects, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
+| `node-version`      | empty        | Fallback Node version, used only when the project declares none; empty for the workflows' own (see [Node version](#node-version)). |
+| `php-version` | empty | Fallback PHP version for Laravel projects, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
 | `build-script`      | `build`       | npm script that runs the production build.                                                                       |
 | `type-check-script` | `types:check` | npm script that runs the TypeScript type check. Pass an empty string to skip it.                                 |
 
@@ -456,8 +459,8 @@ Run other browsers locally with `vendor/bin/pest tests/Browser --browser firefox
 | Input               | Default        | Description                                                                                                      |
 | ------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`            | Directory to test (contains `composer.json` / `package.json`).                                                   |
-| `php-version` | `8.4` | Fallback PHP version, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
-| `node-version`      | `26`           | Fallback Node version, used only when the project declares none (see [Node version](#node-version)).             |
+| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
+| `node-version`      | empty         | Fallback Node version, used only when the project declares none; empty for the workflows' own (see [Node version](#node-version)). |
 | `database`          | `none`         | `mariadb`, `mysql` or `postgres` to start that service with a `testing` database (see [Test database](#test-database)). |
 | `database-version`  | (empty)        | Image tag of the database; empty for the engine's default.                                                       |
 | `suite-path`        | `tests/Browser`| Path of the browser test suite passed to Pest.                                                                   |

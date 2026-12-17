@@ -14,10 +14,10 @@ on:
         required: false
         default: "."
       php-version:
-        description: Fallback PHP version, used only if the project declares none (never below the 8.3 floor).
+        description: Fallback PHP version, used only if the project declares none; empty for the workflows' own fallback PHP version (see the README). Never below the 8.3 floor.
         type: string
         required: false
-        default: "8.4"
+        default: ""
 
 jobs:
   pint:

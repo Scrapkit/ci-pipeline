@@ -3,9 +3,10 @@
 # changelog-notes and test-database actions, on top of the script cases in
 # resolve-php/, resolve-node/, changelog-notes/ and test-database/:
 #   - setup-php-project must write `version` to GITHUB_OUTPUT, replay the floor
-#     warning, and fail, writing nothing, when the script fails;
+#     warning, fall back to the script's own version when FALLBACK is empty,
+#     and fail, writing nothing, when the script fails;
 #   - resolve-node must write `file` as a path from the workspace root or
-#     `version`, and fail, writing nothing, replaying the error, when the
+#     `version` (the script's own fallback when FALLBACK is empty), and fail, writing nothing, replaying the error, when the
 #     script fails;
 #   - changelog-notes must write the notes to a file outside the workspace and
 #     its path as `notes-file`, and fail, writing nothing, replaying the error,
@@ -40,6 +41,9 @@ run_step setup-php-project "$here/resolve-php/caret-below-floor" FALLBACK=8.4
 check "php: writes the resolved version" "$([ "$status" -eq 0 ] && [ "$output" = "version=8.3" ]; echo $?)"
 check "php: replays the floor warning on stdout" "$(grep -q '^::warning' <<<"$log"; echo $?)"
 
+run_step setup-php-project "$here/resolve-php/no-composer-json" FALLBACK=
+check "php: an empty fallback gives the script's own" "$([ "$status" -eq 0 ] && [ "$output" = "version=8.4" ]; echo $?)"
+
 run_step setup-php-project "$here/resolve-php/invalid-composer-json" FALLBACK=8.4
 check "php: fails when the script fails" "$([ "$status" -ne 0 ]; echo $?)"
 check "php: writes no version when it fails" "$([ -z "$output" ]; echo $?)"
@@ -51,8 +55,8 @@ check "node: writes the declaring file from the workspace root" "$([ "$status" -
 run_step resolve-node "$here/resolve-node/engines-node" FALLBACK=26 WD=sub/dir/
 check "node: drops a trailing slash from the directory" "$([ "$status" -eq 0 ] && [ "$output" = "file=sub/dir/package.json" ]; echo $?)"
 
-run_step resolve-node "$here/resolve-node/no-package-json" FALLBACK=26 WD=.
-check "node: writes the fallback version when none is declared" "$([ "$status" -eq 0 ] && [ "$output" = "version=26" ]; echo $?)"
+run_step resolve-node "$here/resolve-node/no-package-json" FALLBACK= WD=.
+check "node: writes the script's own fallback when none is declared and the input is empty" "$([ "$status" -eq 0 ] && [ "$output" = "version=26" ]; echo $?)"
 
 run_step resolve-node "$here/resolve-node/invalid-package-json" FALLBACK=26 WD=.
 check "node: fails when the script fails" "$([ "$status" -ne 0 ]; echo $?)"
