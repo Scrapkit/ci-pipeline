@@ -1,0 +1,8 @@
+{
+  "name": "ci-pipeline-node-fixture",
+  "description": "Minimal consumer project the self-test runs the Node workflows against.",
+  "private": true,
+  "devDependencies": {
+    "prettier": "^3.0.0"
+  }
+}

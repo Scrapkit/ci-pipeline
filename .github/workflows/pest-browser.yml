@@ -23,7 +23,7 @@ on:
         description: Fallback Node.js version (used only if the project declares none).
         type: string
         required: false
-        default: "22"
+        default: "26"
       database:
         description: Optional database service to run next to the tests ("none" or "mariadb"). The "mariadb" service exposes a `testing` database on 127.0.0.1:3306 (root, no password), matching Sail's testing-database convention.
         type: string
@@ -61,8 +61,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      # PHP project setup lives in an action of this repo, checked out at the
-      # very commit this workflow runs from (docs/adr/0001).
+      # PHP project setup and Node version resolution live in actions of this
+      # repo, checked out at the very commit this workflow runs from
+      # (docs/adr/0001).
       - name: Checkout ci-pipeline
         uses: actions/checkout@v5
         with:
@@ -79,6 +80,13 @@ jobs:
           working-directory: ${{ inputs.working-directory }}
           fallback: ${{ inputs.php-version }}
 
+      - name: Resolve Node version
+        id: node
+        uses: ./.ci-pipeline/.github/actions/resolve-node
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          fallback: ${{ inputs.node-version }}
+
       # Gone before any tool scans the workspace (Tailwind reads every file).
       - name: Remove ci-pipeline checkout
         run: rm -rf .ci-pipeline
@@ -94,24 +102,8 @@ jobs:
             php artisan key:generate --force
           fi
 
-      - name: Resolve Node version
-        id: node
-        shell: bash
-        working-directory: ${{ inputs.working-directory }}
-        env:
-          WD: ${{ inputs.working-directory }}
-          FALLBACK: ${{ inputs.node-version }}
-        run: |
-          set -euo pipefail
-          # Adapt to the project: prefer its declared Node version, else fall back.
-          if   [ -f .nvmrc ];        then echo "file=$WD/.nvmrc"        >> "$GITHUB_OUTPUT"
-          elif [ -f .node-version ]; then echo "file=$WD/.node-version" >> "$GITHUB_OUTPUT"
-          elif [ -f package.json ] && grep -q '"engines"' package.json; then echo "file=$WD/package.json" >> "$GITHUB_OUTPUT"
-          else echo "version=$FALLBACK" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Setup Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v6
         with:
           node-version: ${{ steps.node.outputs.version }}
           node-version-file: ${{ steps.node.outputs.file }}

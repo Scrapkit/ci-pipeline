@@ -1,6 +1,6 @@
 name: Self-test
 
-# Tests this repository's own workflows and actions. Kept to two jobs and to
+# Tests this repository's own workflows and actions. Kept to short jobs and to
 # the paths that can break them; public repositories run on GitHub-hosted
 # runners for free, but there is no point spending a run on a README change.
 on:
@@ -18,8 +18,8 @@ permissions:
   contents: read
 
 jobs:
-  setup-php-project:
-    name: PHP project setup
+  scripts:
+    name: Script tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -29,11 +29,22 @@ jobs:
       - name: Run the resolve-php cases
         run: tests/resolve-php/run.sh
 
-      - name: Run the version step tests
+      - name: Run the resolve-node cases
+        run: tests/resolve-node/run.sh
+
+      - name: Run the action step tests
         run: tests/action.sh
 
-      - name: Check the workflows use the shared action
+      - name: Check the workflows use the shared actions
         run: tests/workflows.sh
+
+  setup-php-project:
+    name: PHP project setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
 
       # The script and the version step are covered above; this runs the whole
       # module through its interface: the fixture project declares ^8.2, so it
@@ -54,10 +65,51 @@ jobs:
           php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === "8.3" ? 0 : 1);'
           test -x tests/fixture-project/vendor/bin/pint
 
-  # End to end: a reusable workflow checks out ci-pipeline at its own commit
-  # (job.workflow_sha) and sets PHP up through the shared action.
+  # The script and the step are covered above; this runs the action through
+  # its interface and hands its outputs to setup-node, as the workflows do.
+  # The fixture declares Node 24 in .nvmrc, not the fallback 26.
+  resolve-node:
+    name: Node version resolution
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Resolve the fixture project's Node version
+        id: node
+        uses: ./.github/actions/resolve-node
+        with:
+          working-directory: tests/fixture-node-project
+          fallback: "26"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          node-version-file: ${{ steps.node.outputs.file }}
+
+      - name: Assert the Node version
+        env:
+          FILE: ${{ steps.node.outputs.file }}
+          VERSION: ${{ steps.node.outputs.version }}
+        run: |
+          echo "file: $FILE, version: $VERSION"
+          test "$FILE" = "tests/fixture-node-project/.nvmrc"
+          test -z "$VERSION"
+          node -e 'process.exit(process.versions.node.split(".")[0] === "24" ? 0 : 1)'
+
+  # End to end: reusable workflows check out ci-pipeline at their own commit
+  # (job.workflow_sha), use the shared actions, and remove the checkout before
+  # any post step runs.
   pint-check:
     name: Pint Check on the fixture project
     uses: ./.github/workflows/pint-check.yml
     with:
       working-directory: tests/fixture-project
+
+  prettier-check:
+    name: Prettier Check on the Node fixture project
+    uses: ./.github/workflows/prettier-check.yml
+    with:
+      working-directory: tests/fixture-node-project

@@ -25,6 +25,6 @@ jobs:
     uses: Scrapkit/ci-pipeline/.github/workflows/vitest.yml@v2
     with:
       # All inputs are optional. The Node version is auto-detected from the
-      # project (.nvmrc / .node-version / package.json#engines.node); node-version
+      # project (.nvmrc / .node-version / package.json); node-version
       # below is only the fallback.
-      node-version: "22"
+      node-version: "26"

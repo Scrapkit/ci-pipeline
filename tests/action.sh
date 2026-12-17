@@ -1,20 +1,25 @@
 #!/usr/bin/env bash
-# Tests the version step (action.sh) of the setup-php-project action, on top of
-# the script cases in resolve-php/: the step must write `version` to
-# GITHUB_OUTPUT, replay the floor warning, and fail, writing nothing, when the
-# script fails. The step's
-# own output is captured, never printed, so its ::warning:: lines don't turn
-# into annotations on this repository's runs.
+# Tests the steps (action.sh) of the setup-php-project and resolve-node
+# actions, on top of the script cases in resolve-php/ and resolve-node/:
+#   - setup-php-project must write `version` to GITHUB_OUTPUT, replay the floor
+#     warning, and fail, writing nothing, when the script fails;
+#   - resolve-node must write `file` as a path from the workspace root or
+#     `version`, and fail, writing nothing, replaying the error, when the
+#     script fails.
+# The steps' own output is captured, never printed, so their ::warning:: and
+# ::error:: lines don't turn into annotations on this repository's runs.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-step="$here/../.github/actions/setup-php-project/action.sh"
+actions="$here/../.github/actions"
 fail=0
 
-# run_step <case>: sets $status, $output (GITHUB_OUTPUT content) and $log.
+# run_step <action> <case dir> <env...>: sets $status, $output (GITHUB_OUTPUT
+# content) and $log.
 run_step() {
-  local out_file log_file
+  local step="$actions/$1/action.sh" dir="$2" out_file log_file
+  shift 2
   out_file=$(mktemp); log_file=$(mktemp)
-  (cd "$here/resolve-php/$1" && FALLBACK=8.4 GITHUB_OUTPUT="$out_file" bash "$step" >"$log_file" 2>&1)
+  (cd "$dir" && env "$@" GITHUB_OUTPUT="$out_file" bash "$step" >"$log_file" 2>&1)
   status=$?
   output=$(cat "$out_file"); log=$(cat "$log_file")
   rm -f "$out_file" "$log_file"
@@ -24,12 +29,28 @@ check() { # check <description> <condition-exit-status>
   if [ "$2" -eq 0 ]; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi
 }
 
-run_step caret-below-floor
-check "writes the resolved version" "$([ "$status" -eq 0 ] && [ "$output" = "version=8.3" ]; echo $?)"
-check "replays the floor warning on stdout" "$(grep -q '^::warning' <<<"$log"; echo $?)"
+# setup-php-project
+run_step setup-php-project "$here/resolve-php/caret-below-floor" FALLBACK=8.4
+check "php: writes the resolved version" "$([ "$status" -eq 0 ] && [ "$output" = "version=8.3" ]; echo $?)"
+check "php: replays the floor warning on stdout" "$(grep -q '^::warning' <<<"$log"; echo $?)"
 
-run_step invalid-composer-json
-check "fails when the script fails" "$([ "$status" -ne 0 ]; echo $?)"
-check "writes no version when it fails" "$([ -z "$output" ]; echo $?)"
+run_step setup-php-project "$here/resolve-php/invalid-composer-json" FALLBACK=8.4
+check "php: fails when the script fails" "$([ "$status" -ne 0 ]; echo $?)"
+check "php: writes no version when it fails" "$([ -z "$output" ]; echo $?)"
+
+# resolve-node
+run_step resolve-node "$here/resolve-node/nvmrc" FALLBACK=26 WD=tests/resolve-node/nvmrc
+check "node: writes the declaring file from the workspace root" "$([ "$status" -eq 0 ] && [ "$output" = "file=tests/resolve-node/nvmrc/.nvmrc" ]; echo $?)"
+
+run_step resolve-node "$here/resolve-node/engines-node" FALLBACK=26 WD=sub/dir/
+check "node: drops a trailing slash from the directory" "$([ "$status" -eq 0 ] && [ "$output" = "file=sub/dir/package.json" ]; echo $?)"
+
+run_step resolve-node "$here/resolve-node/no-package-json" FALLBACK=26 WD=.
+check "node: writes the fallback version when none is declared" "$([ "$status" -eq 0 ] && [ "$output" = "version=26" ]; echo $?)"
+
+run_step resolve-node "$here/resolve-node/invalid-package-json" FALLBACK=26 WD=.
+check "node: fails when the script fails" "$([ "$status" -ne 0 ]; echo $?)"
+check "node: writes nothing when it fails" "$([ -z "$output" ]; echo $?)"
+check "node: replays the error on stdout" "$(grep -q '^::error' <<<"$log"; echo $?)"
 
 exit "$fail"

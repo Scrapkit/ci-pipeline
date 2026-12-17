@@ -9,6 +9,11 @@ does not reference the action as `Scrapkit/ci-pipeline/.github/actions/setup-php
 A step's `uses:` cannot hold an expression, so a fixed ref would pair a consumer's
 pinned workflow (say `@v2.0.0`) with whatever the moving `v2` tag points to that day.
 
+The six workflows that run on Node had the same problem with the Node version: six
+inline copies, one of which (Prettier Check) had drifted. The choice of where the
+version comes from lives in `.github/actions/resolve-node`, checked out the same way;
+unlike PHP, setting Node up stays in each workflow (see Consequences).
+
 ## Considered Options
 
 - **Reference the action at the moving major tag (`@v2`).** Simplest, but a workflow
@@ -33,9 +38,15 @@ pinned workflow (say `@v2.0.0`) with whatever the moving `v2` tag points to that
   writes there), so it is removed right after PHP project setup. Left in place,
   tools that scan the whole workspace would read it: Tailwind v4 would build classes
   from its files during Vite Build and Pest Browser.
-- The action cannot use an action with a post step (such as `actions/cache`):
+- These actions cannot use an action with a post step (such as `actions/cache`):
   the runner runs post steps at the end of the job from the action's directory,
-  which is gone by then, and the job fails. It restores and saves the Composer
-  cache as two separate steps instead.
+  which is gone by then, and the job fails. `setup-php-project` restores and saves
+  the Composer cache as two separate steps instead. `actions/setup-node` always
+  declares a post step, so `resolve-node` only picks the version source and each
+  workflow runs `actions/setup-node` and `npm ci` itself, after removing
+  `.ci-pipeline`.
+- Workflows that only run on Node (ESLint, Prettier Check, Vitest, Playwright) pay
+  for the checkout too, to resolve the Node version.
 - `tests/workflows.sh`, run by `self-test.yml`, fails if a workflow that sets up PHP
-  stops using the action this way.
+  or Node stops using its action this way, or if a Node workflow's setup-node step
+  differs from the shared one.
