@@ -9,7 +9,10 @@
 # ci-pipeline checkout is gone (setup-node has a post step, which can't run
 # from inside .ci-pipeline: docs/adr/0001).
 #
-# Both actions are checked out at the workflow's own commit.
+# The GitHub Release workflow must take its notes from the shared action and
+# never parse the changelog itself.
+#
+# All three actions are checked out at the workflow's own commit.
 set -uo pipefail
 cd "$(dirname "$0")/../.github/workflows"
 fail=0
@@ -82,5 +85,15 @@ if [ "$checked" -eq 0 ]; then
   echo "FAIL no workflow has a node-version input"
   fail=1
 fi
+
+problems=()
+wf=github-release.yml
+grep -q 'uses: ./.ci-pipeline/.github/actions/changelog-notes' "$wf" || problems+=("does not use the changelog-notes action")
+grep -qE '\b(awk|sed)\b' "$wf" && problems+=("parses the changelog itself")
+checkout_problems "$wf"
+code=$(line_of "$wf" 'name: Checkout code')
+ours=$(line_of "$wf" 'path: .ci-pipeline')
+[ "$code" -gt 0 ] && [ "$code" -lt "$ours" ] || problems+=("checks out the code after ci-pipeline, which removes it")
+report "notes $wf"
 
 exit "$fail"
