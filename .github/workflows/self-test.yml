@@ -32,6 +32,9 @@ jobs:
       - name: Run the resolve-node cases
         run: tests/resolve-node/run.sh
 
+      - name: Run the changelog-notes cases
+        run: tests/changelog-notes/run.sh
+
       - name: Run the action step tests
         run: tests/action.sh
 
@@ -98,6 +101,31 @@ jobs:
           test "$FILE" = "tests/fixture-node-project/.nvmrc"
           test -z "$VERSION"
           node -e 'process.exit(process.versions.node.split(".")[0] === "24" ? 0 : 1)'
+
+  # The script and the step are covered above; this runs the action through
+  # its interface, from a project in a subdirectory, as github-release.yml
+  # does. Releasing itself (gh release) is left out: it would publish one.
+  changelog-notes:
+    name: Changelog notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Extract the fixture changelog's notes
+        id: notes
+        uses: ./.github/actions/changelog-notes
+        with:
+          working-directory: tests/changelog-notes/link-references
+          tag: v1.0.0
+
+      - name: Assert the notes
+        env:
+          NOTES: ${{ steps.notes.outputs.notes-file }}
+        run: |
+          echo "notes file: $NOTES"
+          diff "$NOTES" tests/changelog-notes/link-references/expected
 
   # End to end: reusable workflows check out ci-pipeline at their own commit
   # (job.workflow_sha), use the shared actions, and remove the checkout before

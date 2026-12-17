@@ -14,6 +14,10 @@ inline copies, one of which (Prettier Check) had drifted. The choice of where th
 version comes from lives in `.github/actions/resolve-node`, checked out the same way;
 unlike PHP, setting Node up stays in each workflow (see Consequences).
 
+The GitHub Release workflow took its release notes from the changelog with inline
+awk, untested. That extraction lives in `.github/actions/changelog-notes`, checked
+out the same way, with its cases in `tests/changelog-notes`.
+
 ## Considered Options
 
 - **Reference the action at the moving major tag (`@v2`).** Simplest, but a workflow
@@ -47,6 +51,9 @@ unlike PHP, setting Node up stays in each workflow (see Consequences).
   `.ci-pipeline`.
 - Workflows that only run on Node (ESLint, Prettier Check, Vitest, Playwright) pay
   for the checkout too, to resolve the Node version.
+- The GitHub Release workflow checks `ci-pipeline` out after the consumer project's
+  code, which would otherwise wipe it, and runs with no default working directory, so
+  that removing `.ci-pipeline` happens at the workspace root.
 - `tests/workflows.sh`, run by `self-test.yml`, fails if a workflow that sets up PHP
-  or Node stops using its action this way, or if a Node workflow's setup-node step
-  differs from the shared one.
+  or Node, or the GitHub Release workflow, stops using its action this way, or if a
+  Node workflow's setup-node step differs from the shared one.

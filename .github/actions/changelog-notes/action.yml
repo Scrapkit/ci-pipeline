@@ -1,0 +1,36 @@
+name: Changelog notes
+description: >-
+  Extracts the release notes for a tag from a consumer project's changelog:
+  the body of the tag's section, written to a file for gh release. Fails when
+  the changelog has no section for the tag, or an empty one. Internal to
+  Scrapkit/ci-pipeline: github-release.yml checks it out at its own commit
+  (see docs/adr/0001-shared-action-checked-out-at-workflow-sha.md).
+
+inputs:
+  working-directory:
+    description: Directory of the consumer project (contains the changelog).
+    required: false
+    default: "."
+  changelog:
+    description: Path of the changelog, from the working directory.
+    required: false
+    default: "CHANGELOG.md"
+  tag:
+    description: Tag to take the notes for (v1.2.3 or 1.2.3).
+    required: true
+
+outputs:
+  notes-file:
+    description: Absolute path of the file holding the notes (for gh release --notes-file).
+    value: ${{ steps.notes.outputs.notes-file }}
+
+runs:
+  using: composite
+  steps:
+    - id: notes
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TAG: ${{ inputs.tag }}
+        CHANGELOG: ${{ inputs.changelog }}
+      run: bash "$GITHUB_ACTION_PATH/action.sh"

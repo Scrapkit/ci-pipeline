@@ -36,48 +36,41 @@ jobs:
     permissions:
       contents: write
 
-    defaults:
-      run:
-        working-directory: ${{ inputs.working-directory }}
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
         with:
           persist-credentials: false
 
+      # L'estrazione delle note vive in un'action di questo repo, presa al
+      # commit stesso da cui gira questo workflow (docs/adr/0001). Dopo il
+      # checkout del codice, che altrimenti la cancellerebbe.
+      - name: Checkout ci-pipeline
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-pipeline
+          sparse-checkout: .github/actions/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Estrai le note dal CHANGELOG
-        env:
-          INPUT_TAG: ${{ inputs.tag }}
-          CHANGELOG: ${{ inputs.changelog }}
-        run: |
-          TAG="${INPUT_TAG:-$GITHUB_REF_NAME}"
-          echo "TAG=$TAG" >> "$GITHUB_ENV"
+        id: notes
+        uses: ./.ci-pipeline/.github/actions/changelog-notes
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          changelog: ${{ inputs.changelog }}
+          tag: ${{ inputs.tag || github.ref_name }}
 
-          if [ ! -f "$CHANGELOG" ]; then
-            echo "$CHANGELOG non esiste" >&2
-            exit 1
-          fi
-
-          # Accetta le due convenzioni in uso: "## [1.2.3] - data" e
-          # "## v1.2.3 - data", con o senza data.
-          BARE="${TAG#v}"
-          ESC="$(printf '%s' "$BARE" | sed 's/[.[\*^$/]/\\&/g')"
-          awk "/^## \\[?v?${ESC}\\]?( |\$)/{f=1;next} f&&/^## /{exit} f" "$CHANGELOG" \
-            | sed -e '/./,$!d' > "$RUNNER_TEMP/notes.md"
-          # Toglie le righe vuote in coda, così il corpo finisce su contenuto vero.
-          printf '%s\n' "$(cat "$RUNNER_TEMP/notes.md")" > "$RUNNER_TEMP/notes.md"
-
-          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
-            echo "$CHANGELOG non ha una sezione per $TAG; nessuna release senza note" >&2
-            exit 1
-          fi
-          echo "Note per $TAG:"
-          cat "$RUNNER_TEMP/notes.md"
+      - name: Remove ci-pipeline checkout
+        run: rm -rf .ci-pipeline
 
       - name: Crea o aggiorna la release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          NOTES: ${{ steps.notes.outputs.notes-file }}
         run: |
           # Un tag con suffisso (v1.0.0-beta.1) è una prerelease.
           case "$TAG" in
@@ -85,7 +78,7 @@ jobs:
             *)   FLAG=--latest ;;
           esac
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --title "$TAG"
+            gh release edit "$TAG" --notes-file "$NOTES" --title "$TAG"
           else
-            gh release create "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --title "$TAG" $FLAG
+            gh release create "$TAG" --notes-file "$NOTES" --title "$TAG" $FLAG
           fi

@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Tests the steps (action.sh) of the setup-php-project and resolve-node
-# actions, on top of the script cases in resolve-php/ and resolve-node/:
+# Tests the steps (action.sh) of the setup-php-project, resolve-node and
+# changelog-notes actions, on top of the script cases in resolve-php/,
+# resolve-node/ and changelog-notes/:
 #   - setup-php-project must write `version` to GITHUB_OUTPUT, replay the floor
 #     warning, and fail, writing nothing, when the script fails;
 #   - resolve-node must write `file` as a path from the workspace root or
 #     `version`, and fail, writing nothing, replaying the error, when the
-#     script fails.
+#     script fails;
+#   - changelog-notes must write the notes to a file outside the workspace and
+#     its path as `notes-file`, and fail, writing nothing, replaying the error,
+#     when the script fails.
 # The steps' own output is captured, never printed, so their ::warning:: and
 # ::error:: lines don't turn into annotations on this repository's runs.
 set -uo pipefail
@@ -52,5 +56,19 @@ run_step resolve-node "$here/resolve-node/invalid-package-json" FALLBACK=26 WD=.
 check "node: fails when the script fails" "$([ "$status" -ne 0 ]; echo $?)"
 check "node: writes nothing when it fails" "$([ -z "$output" ]; echo $?)"
 check "node: replays the error on stdout" "$(grep -q '^::error' <<<"$log"; echo $?)"
+
+# changelog-notes
+temp=$(mktemp -d)
+case_dir="$here/changelog-notes/bracket-heading"
+run_step changelog-notes "$case_dir" TAG=v1.2.3 CHANGELOG=CHANGELOG.md RUNNER_TEMP="$temp"
+check "notes: writes the notes file path" "$([ "$status" -eq 0 ] && [ "$output" = "notes-file=$temp/release-notes.md" ]; echo $?)"
+check "notes: the file holds the section's notes" "$(cmp -s "$temp/release-notes.md" "$case_dir/expected"; echo $?)"
+rm -f "$temp/release-notes.md"
+
+run_step changelog-notes "$here/changelog-notes/missing-section" TAG=v1.2.4 CHANGELOG=CHANGELOG.md RUNNER_TEMP="$temp"
+check "notes: fails when the script fails" "$([ "$status" -ne 0 ]; echo $?)"
+check "notes: writes nothing when it fails" "$([ -z "$output" ] && [ ! -e "$temp/release-notes.md" ]; echo $?)"
+check "notes: replays the error on stdout" "$(grep -q '^::error' <<<"$log"; echo $?)"
+rm -rf "$temp"
 
 exit "$fail"

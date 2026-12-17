@@ -5,6 +5,31 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **GitHub Release notes.** The section of the CHANGELOG was found with a
+  regular expression built from the tag, and cut at the next `## ` line. Now:
+  - a tag with build metadata (`v1.0.0+build.5`) finds its section; the `+`
+    made the job fail;
+  - a CHANGELOG with Windows (CRLF) line endings works; no section was found,
+    and the job failed;
+  - a `## ` line inside a fenced code block no longer ends the notes early;
+  - the version links that close a Keep a Changelog file (`[1.0.0]: https://...`)
+    no longer end up in the notes of the oldest release. Link definitions the
+    notes use are kept.
+- GitHub Release fails with its own message when the tag's section exists but is
+  empty, instead of saying the section is missing.
+
+### Changed
+
+- GitHub Release takes the notes from an internal action,
+  `.github/actions/changelog-notes`, checked out at the workflow's own commit
+  like the PHP and Node ones, and tested on a set of changelog cases. Its
+  inputs are unchanged; the job checks out `ci-pipeline` too, for a few
+  seconds.
+
 ## [2.1.0] - 2026-12-17
 
 ### Changed

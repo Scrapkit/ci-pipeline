@@ -1,0 +1,12 @@
+- Heading example:
+
+  ```md
+  ## [0.9.0] - 2026-01-01
+  ```
+
+~~~
+## not a heading either
+```
+~~~
+
+- After the fences.

@@ -464,7 +464,12 @@ never drift apart. **A tag whose version has no section fails the job** rather
 than publishing a release with no notes.
 
 Both heading conventions are accepted — `## [1.2.3] - 2026-07-25` and
-`## v1.2.3 - 2026-07-25`, with or without the date. A tag carrying a suffix
+`## v1.2.3 - 2026-07-25`, with or without the date. The version is matched
+exactly, so `v1.2.3` never picks up `## [1.2.30]`, and a tag with build metadata
+(`v1.0.0+build.5`) finds its own section. A `## ` line inside a fenced code
+block is not a heading, a changelog with Windows line endings works, and the
+version links that close a Keep a Changelog file (`[1.2.3]: https://...`) are
+left out of the notes. **A section with no content fails the job** too. A tag carrying a suffix
 (`v1.0.0-beta.1`) is marked as a prerelease; anything else becomes the latest
 release. Re-running on a tag that already has a Release updates it in place, so
 the `workflow_dispatch` retry is safe.
