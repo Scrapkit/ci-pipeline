@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tests the steps (action.sh) of the setup-php-project, resolve-node and
-# changelog-notes actions, on top of the script cases in resolve-php/,
-# resolve-node/ and changelog-notes/:
+# Tests the steps (action.sh) of the setup-php-project, resolve-node,
+# changelog-notes and test-database actions, on top of the script cases in
+# resolve-php/, resolve-node/, changelog-notes/ and test-database/:
 #   - setup-php-project must write `version` to GITHUB_OUTPUT, replay the floor
 #     warning, and fail, writing nothing, when the script fails;
 #   - resolve-node must write `file` as a path from the workspace root or
@@ -9,7 +9,9 @@
 #     script fails;
 #   - changelog-notes must write the notes to a file outside the workspace and
 #     its path as `notes-file`, and fail, writing nothing, replaying the error,
-#     when the script fails.
+#     when the script fails;
+#   - test-database must write the script's lines as outputs, and fail,
+#     writing nothing, replaying the error, when the script fails.
 # The steps' own output is captured, never printed, so their ::warning:: and
 # ::error:: lines don't turn into annotations on this repository's runs.
 set -uo pipefail
@@ -70,5 +72,18 @@ check "notes: fails when the script fails" "$([ "$status" -ne 0 ]; echo $?)"
 check "notes: writes nothing when it fails" "$([ -z "$output" ] && [ ! -e "$temp/release-notes.md" ]; echo $?)"
 check "notes: replays the error on stdout" "$(grep -q '^::error' <<<"$log"; echo $?)"
 rm -rf "$temp"
+
+# test-database
+run_step test-database "$here" DATABASE=postgres VERSION=17
+check "database: writes the script's lines as outputs" "$([ "$status" -eq 0 ] && [ "$output" = "$(bash "$actions/test-database/test-database.sh" postgres 17)" ]; echo $?)"
+check "database: writes the service image" "$(grep -qx 'image=postgres:17' <<<"$output"; echo $?)"
+
+run_step test-database "$here" DATABASE=none VERSION=
+check "database: writes an empty service with none" "$([ "$status" -eq 0 ] && grep -qx 'image=' <<<"$output" && grep -qx 'connection={}' <<<"$output"; echo $?)"
+
+run_step test-database "$here" DATABASE=sqlite VERSION=
+check "database: fails when the script fails" "$([ "$status" -ne 0 ]; echo $?)"
+check "database: writes nothing when it fails" "$([ -z "$output" ]; echo $?)"
+check "database: replays the error on stdout" "$(grep -q '^::error' <<<"$log"; echo $?)"
 
 exit "$fail"

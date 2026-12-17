@@ -1,0 +1,46 @@
+name: Test database
+description: >-
+  Describes the database service a Pest job runs next to (none, mariadb, mysql
+  or postgres, at the engine's default version or a given image tag) and the
+  DB_* variables that point the tests at it. A job's services can't come from
+  a composite action, so the workflow runs this in a job of its own and builds
+  the service from its outputs. Internal to Scrapkit/ci-pipeline: pest.yml and
+  pest-browser.yml check it out at their own commit (see
+  docs/adr/0001-shared-action-checked-out-at-workflow-sha.md).
+
+inputs:
+  database:
+    description: Database engine (none, mariadb, mysql or postgres).
+    required: false
+    default: "none"
+  version:
+    description: Image tag of the engine; empty for its default. Must be empty with none.
+    required: false
+    default: ""
+
+outputs:
+  image:
+    description: Image of the service; empty when there is none, which makes GitHub skip it.
+    value: ${{ steps.database.outputs.image }}
+  ports:
+    description: Port mappings of the service, as a JSON list (for fromJSON).
+    value: ${{ steps.database.outputs.ports }}
+  options:
+    description: Docker options of the service (its health check).
+    value: ${{ steps.database.outputs.options }}
+  env:
+    description: Environment of the service, as a JSON object (for fromJSON).
+    value: ${{ steps.database.outputs.env }}
+  connection:
+    description: DB_* variables for the tests, as a JSON object (for fromJSON); empty object with none.
+    value: ${{ steps.database.outputs.connection }}
+
+runs:
+  using: composite
+  steps:
+    - id: database
+      shell: bash
+      env:
+        DATABASE: ${{ inputs.database }}
+        VERSION: ${{ inputs.version }}
+      run: bash "$GITHUB_ACTION_PATH/action.sh"

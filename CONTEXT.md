@@ -49,3 +49,16 @@ _Avoid_: required version, engines version
 **Fallback Node version**:
 The Node version a workflow runs on when the consumer project declares none.
 _Avoid_: default Node
+
+## Test database
+
+**Test database**:
+The database service a Pest job runs next to, chosen by the `database` input (none,
+mariadb, mysql or postgres): a `testing` database on 127.0.0.1, at the engine's
+standard port, with no password, and the `DB_*` variables that point the tests at it.
+_Avoid_: DB service, test DB container
+
+**Default database version**:
+The image tag a test database runs on when the consumer project gives no
+`database-version`: one per engine, bumped by hand with a release.
+_Avoid_: latest, fallback database
