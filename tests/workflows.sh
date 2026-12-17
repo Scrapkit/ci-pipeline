@@ -197,7 +197,7 @@ for wf in $wrappers; do
   report "pest $wf"
 done
 # Every workflow that calls _pest.yml is a wrapper checked above.
-for wf in $(grep -l '_pest\.yml' *.yml); do
+for wf in $(grep -lE 'uses: \./\.github/workflows/_pest\.yml' *.yml); do
   [ "$wf" = _pest.yml ] || is_wrapper "$wf" || { echo "FAIL $wf calls the internal _pest.yml"; fail=1; }
 done
 
