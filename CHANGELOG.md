@@ -5,6 +5,15 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `actions/checkout` and `actions/cache` move from v4 to v5, which run on
+  Node 24. The v4 releases target Node 20, which GitHub deprecated: every run
+  warned and forced them onto Node 24 anyway.
+- This repository's own release pipeline calls `github-release.yml@v2`.
+
 ## [2.0.0] - 2026-12-17
 
 The PHP version every workflow runs on is now picked one way, and never below
