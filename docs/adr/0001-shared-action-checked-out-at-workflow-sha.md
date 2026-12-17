@@ -10,9 +10,18 @@ A step's `uses:` cannot hold an expression, so a fixed ref would pair a consumer
 pinned workflow (say `@v2.0.0`) with whatever the moving `v2` tag points to that day.
 
 The six workflows that run on Node had the same problem with the Node version: six
-inline copies, one of which (Prettier Check) had drifted. The choice of where the
-version comes from lives in `.github/actions/resolve-node`, checked out the same way;
-unlike PHP, setting Node up stays in each workflow (see Consequences).
+inline copies, one of which (Prettier Check) had drifted. Node project setup (the
+version, `actions/setup-node` with its npm cache, `npm ci`) lives in
+`.github/actions/setup-node-project`, checked out the same way. Until 2.2.3 only the
+version source lived there (as `resolve-node`), and each workflow ran `setup-node` and
+`npm ci` itself: see "Remove the checkout after use" below.
+
+`actions/checkout` only writes inside the consumer's workspace, so the checkout lands
+in `.ci-pipeline` there, and the next step moves it to `$RUNNER_TEMP/ci-pipeline`,
+outside it. The workflows use the actions from there, as
+`./../../_temp/ci-pipeline/.github/actions/…`: a local `uses:` path starts at the
+workspace, may climb out of it with `..`, and cannot hold an expression such as
+`${{ runner.temp }}`.
 
 The GitHub Release workflow took its release notes from the changelog with inline
 awk, untested. That extraction lives in `.github/actions/changelog-notes`, checked
@@ -33,40 +42,49 @@ and the test job builds its one service from that job's outputs.
   easy to forget the bump, and the commit refers to a tag that does not exist yet.
 - **Keep a copy of the logic in every workflow, with a test that keeps the copies
   identical.** No extra checkout, but the duplication is the problem this replaces.
+- **Remove the checkout after use** (the layout until 2.2.3). `.ci-pipeline` stayed
+  in the workspace and each workflow removed it right after its last shared action,
+  before any tool scanned the workspace. But the runner runs an action's post steps
+  at the end of the job, from the action's directory, which was gone by then: the
+  shared actions could not use an action with a post step, such as
+  `actions/setup-node` or `actions/cache`, so Node setup stayed in every workflow,
+  the Composer cache took two steps, and every workflow had to keep the removal in
+  the right place.
 
 ## Consequences
 
-- Every workflow that sets up PHP needs two extra steps: checking out `ci-pipeline`
-  before it resolves the version, and removing that checkout afterwards. The checkout
-  takes only `.github/actions/` (non-cone sparse checkout, so no top-level files
-  either) and lasts a few seconds; for private consumer projects GitHub rounds every
-  job up to the minute.
+- Every workflow that uses a shared action needs two extra steps: checking out
+  `ci-pipeline` and moving it out of the workspace. The checkout takes only
+  `.github/actions/` (non-cone sparse checkout, so no top-level files either) and
+  lasts a few seconds; for private consumer projects GitHub rounds every job up to
+  the minute.
 - It relies on the `job.workflow_repository` and `job.workflow_sha` contexts, which do
   not exist on GitHub Enterprise Server, and on `ci-pipeline` being public, so the
   checkout needs no token. Making the repository private means granting consumers
   read access to it.
-- `.ci-pipeline` has to sit inside the consumer's workspace (`actions/checkout` only
-  writes there), so it is removed right after PHP project setup. Left in place,
-  tools that scan the whole workspace would read it: Tailwind v4 would build classes
-  from its files during Vite Build and Pest Browser.
-- These actions cannot use an action with a post step (such as `actions/cache`):
-  the runner runs post steps at the end of the job from the action's directory,
-  which is gone by then, and the job fails. `setup-php-project` restores and saves
-  the Composer cache as two separate steps instead. `actions/setup-node` always
-  declares a post step, so `resolve-node` only picks the version source and each
-  workflow runs `actions/setup-node` and `npm ci` itself, after removing
-  `.ci-pipeline`.
+- It relies on the GitHub-hosted runner layout, where `RUNNER_TEMP` is
+  `$GITHUB_WORKSPACE/../../_temp`: the `uses:` path is written out, since it cannot
+  be an expression. The move step checks it and fails with an error that says so; a
+  self-hosted runner or a container job laid out otherwise is not supported.
+- Out of the workspace, the actions are never read by tools that scan the whole
+  workspace (Tailwind v4 would build classes from their files during Vite Build and
+  Pest Browser), and they are still there when their post steps run at the end of
+  the job: the actions may use actions with post steps. `setup-node-project` runs
+  `actions/setup-node`, and `setup-php-project` caches Composer packages with
+  `actions/cache`; both caches are saved at the end of a successful job.
 - Workflows that only run on Node (ESLint, Prettier Check, Vitest, Playwright) pay
-  for the checkout too, to resolve the Node version.
+  for the checkout too, to set Node up.
 - The GitHub Release workflow checks `ci-pipeline` out after the consumer project's
   code, which would otherwise wipe it, and runs with no default working directory, so
-  that removing `.ci-pipeline` happens at the workspace root.
+  that moving `.ci-pipeline` happens at the workspace root.
 - The test database costs Pest and Pest Browser a job of its own, a few seconds
   long, even with no database (it also checks the inputs); for private consumer
   projects GitHub bills it as a minute. The service's port list goes through
   `fromJSON`, because GitHub rejects an empty port entry even for a service it
   skips.
 - `tests/workflows.sh`, run by `self-test.yml`, fails if a workflow that sets up PHP
-  or Node, or the GitHub Release workflow, stops using its action this way, if a
-  Node workflow's setup-node step differs from the shared one, or if a test
-  database workflow's database job or service differs from the shared ones.
+  or Node, or the GitHub Release workflow, stops using its action this way, if its
+  checkout and move steps differ from the shared ones, if it removes `.ci-pipeline`
+  or uses an action from it, if a Node workflow sets Node up or installs npm
+  packages itself, or if a test database workflow's database job or service differs
+  from the shared ones.

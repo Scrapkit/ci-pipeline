@@ -77,37 +77,53 @@ jobs:
           test ! -e tests/fixture-project/.env
 
   # The script and the step are covered above; this runs the action through
-  # its interface and hands its outputs to setup-node, as the workflows do.
-  # The fixture declares Node 24 in .nvmrc, so the fallback is not used.
-  resolve-node:
-    name: Node version resolution
+  # its interface, checked out and moved out of the workspace as the workflows
+  # do, so setup-node's post step runs from there too. The fixture declares
+  # Node 24 in .nvmrc, so the fallback is not used.
+  setup-node-project:
+    name: Node project setup
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Resolve the fixture project's Node version
+      - name: Checkout ci-pipeline
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-pipeline
+          sparse-checkout: .github/actions/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # Out of the workspace, so no tool scans it, and still there when the
+      # actions' post steps run at the end of the job.
+      - name: Move ci-pipeline out of the workspace
+        run: |
+          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
+            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ci-pipeline"
+          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
+
+      - name: Set up the fixture project through the action
         id: node
-        uses: ./.github/actions/resolve-node
+        uses: ./../../_temp/ci-pipeline/.github/actions/setup-node-project
         with:
           working-directory: tests/fixture-node-project
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: ${{ steps.node.outputs.version }}
-          node-version-file: ${{ steps.node.outputs.file }}
-
-      - name: Assert the Node version
+      - name: Assert the Node project setup
         env:
-          FILE: ${{ steps.node.outputs.file }}
           VERSION: ${{ steps.node.outputs.version }}
         run: |
-          echo "file: $FILE, version: $VERSION"
-          test "$FILE" = "tests/fixture-node-project/.nvmrc"
-          test -z "$VERSION"
+          echo "installed: $VERSION"
+          case "$VERSION" in v24.*) ;; *) exit 1 ;; esac
           node -e 'process.exit(process.versions.node.split(".")[0] === "24" ? 0 : 1)'
+          test -x tests/fixture-node-project/node_modules/.bin/prettier
+          test ! -e .ci-pipeline
 
   # The script and the step are covered above; this runs the action through
   # its interface, from a project in a subdirectory, as github-release.yml
@@ -160,8 +176,8 @@ jobs:
       expect-version: ${{ matrix.expect-version || '' }}
 
   # End to end: reusable workflows check out ci-pipeline at their own commit
-  # (job.workflow_sha), use the shared actions, and remove the checkout before
-  # any post step runs.
+  # (job.workflow_sha), move it out of the workspace and use the shared
+  # actions from there, post steps included (Composer and npm caches).
   pint-check:
     name: Pint Check on the fixture project
     uses: ./.github/workflows/pint-check.yml

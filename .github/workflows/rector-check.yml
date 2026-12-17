@@ -53,18 +53,25 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
+      # Out of the workspace, so no tool scans it, and still there when the
+      # actions' post steps run at the end of the job.
+      - name: Move ci-pipeline out of the workspace
+        run: |
+          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
+            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ci-pipeline"
+          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
+
       - name: Set up PHP project
-        uses: ./.ci-pipeline/.github/actions/setup-php-project
+        uses: ./../../_temp/ci-pipeline/.github/actions/setup-php-project
         with:
           working-directory: ${{ inputs.working-directory }}
           fallback: ${{ inputs.php-version }}
           # rector only needs vendor binaries + autoload; consumer post-install hooks
           # (e.g. artisan package:discover) may need a booted app.
           composer-scripts: false
-
-      # Gone before any tool scans the workspace (Tailwind reads every file).
-      - name: Remove ci-pipeline checkout
-        run: rm -rf .ci-pipeline
 
       - name: Resolve Rector cache directory
         id: rector-cache

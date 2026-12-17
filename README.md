@@ -24,6 +24,17 @@ workflows just _run_ it.
 Reference a workflow by its moving major tag (`@v2`); pin an exact release
 (`@v2.0.0`) only when you need to hold one back.
 
+## Runners
+
+The workflows run on GitHub-hosted runners (`ubuntu-latest`). Each job checks this
+repository out at the workflow's own commit and runs its shared actions from the
+runner's temporary directory, outside the consumer project's workspace (see
+[ADR 0001](docs/adr/0001-shared-action-checked-out-at-workflow-sha.md)). So they need
+GitHub.com (not GitHub Enterprise Server), this repository to stay public, and the
+GitHub-hosted runner layout, with `RUNNER_TEMP` at `$GITHUB_WORKSPACE/../../_temp`: on
+a runner laid out otherwise the job stops at its "Move ci-pipeline out of the
+workspace" step, with an error that says so.
+
 ## PHP version
 
 Every workflow that sets up PHP (Pint Check, Rector Check, PHPStan, Pest, Pest
@@ -61,9 +72,9 @@ Build, Pest Browser) picks the version the same way:
    workflows' own applies. A `package.json` with only `engines.npm`, or
    `@types/node` in its dependencies, declares none.
 
-The choice lives in [`.github/actions/resolve-node`](.github/actions/resolve-node),
-checked out like the PHP action; Node itself is set up by `actions/setup-node` in
-each workflow, with its npm cache, followed by `npm ci` (a
+The logic lives in [`.github/actions/setup-node-project`](.github/actions/setup-node-project),
+checked out like the PHP action, which also installs Node with `actions/setup-node`,
+through its npm cache, and the project's dependencies with `npm ci` (a
 `package-lock.json` is required).
 
 ## Using the ESLint workflow

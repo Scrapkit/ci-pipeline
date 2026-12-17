@@ -68,9 +68,20 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
+      # Out of the workspace, so no tool scans it, and still there when the
+      # actions' post steps run at the end of the job.
+      - name: Move ci-pipeline out of the workspace
+        run: |
+          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
+            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ci-pipeline"
+          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
+
       - name: Resolve test database
         id: database
-        uses: ./.ci-pipeline/.github/actions/test-database
+        uses: ./../../_temp/ci-pipeline/.github/actions/test-database
         with:
           database: ${{ inputs.database }}
           version: ${{ inputs.database-version }}
@@ -93,9 +104,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      # PHP project setup and Node version resolution live in actions of this
-      # repo, checked out at the very commit this workflow runs from
-      # (docs/adr/0001).
+      # PHP and Node project setup live in actions of this repo, checked out at
+      # the very commit this workflow runs from (docs/adr/0001).
       - name: Checkout ci-pipeline
         uses: actions/checkout@v5
         with:
@@ -106,35 +116,29 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
+      # Out of the workspace, so no tool scans it, and still there when the
+      # actions' post steps run at the end of the job.
+      - name: Move ci-pipeline out of the workspace
+        run: |
+          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
+            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ci-pipeline"
+          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
+
       - name: Set up PHP project
-        uses: ./.ci-pipeline/.github/actions/setup-php-project
+        uses: ./../../_temp/ci-pipeline/.github/actions/setup-php-project
         with:
           working-directory: ${{ inputs.working-directory }}
           fallback: ${{ inputs.php-version }}
           laravel-env: "true"
 
-      - name: Resolve Node version
-        id: node
-        uses: ./.ci-pipeline/.github/actions/resolve-node
+      - name: Set up Node project
+        uses: ./../../_temp/ci-pipeline/.github/actions/setup-node-project
         with:
           working-directory: ${{ inputs.working-directory }}
           fallback: ${{ inputs.node-version }}
-
-      # Gone before any tool scans the workspace (Tailwind reads every file).
-      - name: Remove ci-pipeline checkout
-        run: rm -rf .ci-pipeline
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: ${{ steps.node.outputs.version }}
-          node-version-file: ${{ steps.node.outputs.file }}
-          cache: npm
-          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
-
-      - name: Install dependencies
-        working-directory: ${{ inputs.working-directory }}
-        run: npm ci
 
       # Browser tests exercise the real frontend, so the production assets
       # must exist (this also generates Wayfinder code for Laravel projects).
