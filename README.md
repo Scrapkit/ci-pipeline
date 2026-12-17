@@ -24,6 +24,10 @@ workflows just _run_ it.
 Reference a workflow by its moving major tag (`@v2`); pin an exact release
 (`@v2.0.0`) only when you need to hold one back.
 
+Pest and Pest Browser both run their jobs through `.github/workflows/_pest.yml`.
+It is internal: call `pest.yml` or `pest-browser.yml`, never `_pest.yml` itself,
+whose inputs may change in any release.
+
 ## Runners
 
 The workflows run on GitHub-hosted runners (`ubuntu-latest`). Each job checks this
@@ -201,6 +205,10 @@ With `database: "none"` (the default) no service starts and no `DB_*` variable
 is set, so `phpunit.xml` keeps full control. A small job, *Resolve test
 database*, runs first in either case: it describes the service the test job
 starts (a job's services can't come from a shared action).
+
+The checks show up as `<your job> / Pest / Run Pest Tests` and
+`<your job> / Pest / Resolve test database` (before 2.3.0 they had no `Pest`
+level): if a branch protection rule requires them, require these names.
 
 ### Inputs
 
@@ -464,6 +472,11 @@ must not mock Vite), installs Chromium via Playwright and runs
 
 Chromium is the only browser installed (Pest's default; keeps the job fast).
 Run other browsers locally with `vendor/bin/pest tests/Browser --browser firefox`.
+
+The checks show up as `<your job> / Pest Browser / Run Pest Browser Tests` and
+`<your job> / Pest Browser / Resolve test database` (before 2.3.0 they had no
+`Pest Browser` level): if a branch protection rule requires them, require these
+names.
 
 ### Inputs
 

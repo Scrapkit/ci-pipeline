@@ -1,0 +1,169 @@
+name: Pest (internal)
+
+# Internal: called only by pest.yml and pest-browser.yml, which are the public
+# interface. Not meant to be called directly: its inputs may change in any
+# release. One copy of the Pest jobs (the test database and the test job) for
+# both; the browser-only steps (Node, assets, Chromium) run with `browser`.
+# A local `uses:` in a called workflow resolves at that workflow's own commit,
+# and so does `job.workflow_sha` here (docs/adr/0001).
+on:
+  workflow_call:
+    inputs:
+      browser:
+        description: Run a Pest browser suite (Node setup, asset build, Chromium) instead of the plain suite.
+        type: boolean
+        required: true
+      suite-path:
+        description: Path passed to Pest; empty for the whole suite.
+        type: string
+        required: false
+        default: ""
+      working-directory:
+        description: See pest.yml / pest-browser.yml.
+        type: string
+        required: false
+        default: "."
+      php-version:
+        description: See pest.yml / pest-browser.yml.
+        type: string
+        required: false
+        default: ""
+      node-version:
+        description: See pest-browser.yml; used only with browser.
+        type: string
+        required: false
+        default: ""
+      database:
+        description: See pest.yml / pest-browser.yml.
+        type: string
+        required: false
+        default: "none"
+      database-version:
+        description: See pest.yml / pest-browser.yml.
+        type: string
+        required: false
+        default: ""
+
+jobs:
+  # A job's services can't come from a composite action, so the test database
+  # is described here, by an action of this repo checked out at the very
+  # commit this workflow runs from (docs/adr/0001), and the test job builds
+  # its one service from these outputs.
+  database:
+    name: Resolve test database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      image: ${{ steps.database.outputs.image }}
+      ports: ${{ steps.database.outputs.ports }}
+      options: ${{ steps.database.outputs.options }}
+      env: ${{ steps.database.outputs.env }}
+      connection: ${{ steps.database.outputs.connection }}
+    steps:
+      - name: Checkout ci-pipeline
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-pipeline
+          sparse-checkout: .github/actions/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # Out of the workspace, so no tool scans it, and still there when the
+      # actions' post steps run at the end of the job.
+      - name: Move ci-pipeline out of the workspace
+        run: |
+          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
+            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ci-pipeline"
+          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
+
+      - name: Resolve test database
+        id: database
+        uses: ./../../_temp/ci-pipeline/.github/actions/test-database
+        with:
+          database: ${{ inputs.database }}
+          version: ${{ inputs.database-version }}
+
+  test:
+    name: ${{ inputs.browser && 'Run Pest Browser Tests' || 'Run Pest Tests' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.browser && 15 || 10 }}
+    permissions:
+      contents: read
+    needs: database
+    services:
+      # An empty image (database "none") makes GitHub Actions skip the service.
+      database:
+        image: ${{ needs.database.outputs.image }}
+        env: ${{ fromJSON(needs.database.outputs.env) }}
+        ports: ${{ fromJSON(needs.database.outputs.ports) }}
+        options: ${{ needs.database.outputs.options }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      # PHP and Node project setup live in actions of this repo, checked out at
+      # the very commit this workflow runs from (docs/adr/0001). Node only for
+      # a browser suite.
+      - name: Checkout ci-pipeline
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-pipeline
+          sparse-checkout: .github/actions/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # Out of the workspace, so no tool scans it, and still there when the
+      # actions' post steps run at the end of the job.
+      - name: Move ci-pipeline out of the workspace
+        run: |
+          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
+            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ci-pipeline"
+          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
+
+      - name: Set up PHP project
+        uses: ./../../_temp/ci-pipeline/.github/actions/setup-php-project
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          fallback: ${{ inputs.php-version }}
+          laravel-env: "true"
+
+      - name: Set up Node project
+        if: inputs.browser
+        uses: ./../../_temp/ci-pipeline/.github/actions/setup-node-project
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          fallback: ${{ inputs.node-version }}
+
+      # Browser tests exercise the real frontend, so the production assets
+      # must exist (this also generates Wayfinder code for Laravel projects).
+      - name: Build assets
+        if: inputs.browser
+        working-directory: ${{ inputs.working-directory }}
+        run: npm run build
+
+      # Chromium only: Pest's default browser, and one browser keeps the job
+      # fast. Run other browsers locally with `pest --browser firefox`.
+      - name: Install Playwright browser
+        if: inputs.browser
+        working-directory: ${{ inputs.working-directory }}
+        run: npx playwright install chromium --with-deps
+
+      # The DB_* env vars are set only when there is a database, so with none
+      # phpunit.xml keeps full control (PHPUnit <env> entries never override
+      # real environment variables).
+      - name: Run Pest Tests
+        working-directory: ${{ inputs.working-directory }}
+        env: ${{ fromJSON(needs.database.outputs.connection) }}
+        run: vendor/bin/pest ${{ inputs.suite-path }} --parallel

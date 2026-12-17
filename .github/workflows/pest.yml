@@ -29,104 +29,17 @@ on:
         required: false
         default: ""
 
+# The jobs live in the internal _pest.yml, shared with pest-browser.yml. Checks are
+# named "<your job> / Pest / Run Pest Tests" (and "/ Resolve test database").
 jobs:
-  # A job's services can't come from a composite action, so the test database
-  # is described here, by an action of this repo checked out at the very
-  # commit this workflow runs from (docs/adr/0001), and the test job builds
-  # its one service from these outputs.
-  database:
-    name: Resolve test database
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      image: ${{ steps.database.outputs.image }}
-      ports: ${{ steps.database.outputs.ports }}
-      options: ${{ steps.database.outputs.options }}
-      env: ${{ steps.database.outputs.env }}
-      connection: ${{ steps.database.outputs.connection }}
-    steps:
-      - name: Checkout ci-pipeline
-        uses: actions/checkout@v5
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .ci-pipeline
-          sparse-checkout: .github/actions/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      # Out of the workspace, so no tool scans it, and still there when the
-      # actions' post steps run at the end of the job.
-      - name: Move ci-pipeline out of the workspace
-        run: |
-          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
-            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
-            exit 1
-          fi
-          rm -rf "$RUNNER_TEMP/ci-pipeline"
-          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
-
-      - name: Resolve test database
-        id: database
-        uses: ./../../_temp/ci-pipeline/.github/actions/test-database
-        with:
-          database: ${{ inputs.database }}
-          version: ${{ inputs.database-version }}
-
   pest:
-    name: Run Pest Tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    name: Pest
     permissions:
       contents: read
-    needs: database
-    services:
-      # An empty image (database "none") makes GitHub Actions skip the service.
-      database:
-        image: ${{ needs.database.outputs.image }}
-        env: ${{ fromJSON(needs.database.outputs.env) }}
-        ports: ${{ fromJSON(needs.database.outputs.ports) }}
-        options: ${{ needs.database.outputs.options }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      # PHP project setup lives in an action of this repo, checked out at the
-      # very commit this workflow runs from (docs/adr/0001).
-      - name: Checkout ci-pipeline
-        uses: actions/checkout@v5
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .ci-pipeline
-          sparse-checkout: .github/actions/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      # Out of the workspace, so no tool scans it, and still there when the
-      # actions' post steps run at the end of the job.
-      - name: Move ci-pipeline out of the workspace
-        run: |
-          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
-            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
-            exit 1
-          fi
-          rm -rf "$RUNNER_TEMP/ci-pipeline"
-          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
-
-      - name: Set up PHP project
-        uses: ./../../_temp/ci-pipeline/.github/actions/setup-php-project
-        with:
-          working-directory: ${{ inputs.working-directory }}
-          fallback: ${{ inputs.php-version }}
-          laravel-env: "true"
-
-      # The DB_* env vars are set only when there is a database, so with none
-      # phpunit.xml keeps full control (PHPUnit <env> entries never override
-      # real environment variables).
-      - name: Run Pest Tests
-        working-directory: ${{ inputs.working-directory }}
-        env: ${{ fromJSON(needs.database.outputs.connection) }}
-        run: vendor/bin/pest --parallel
+    uses: ./.github/workflows/_pest.yml
+    with:
+      browser: false
+      working-directory: ${{ inputs.working-directory }}
+      php-version: ${{ inputs.php-version }}
+      database: ${{ inputs.database }}
+      database-version: ${{ inputs.database-version }}

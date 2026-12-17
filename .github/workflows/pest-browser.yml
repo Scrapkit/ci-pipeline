@@ -40,122 +40,20 @@ on:
         required: false
         default: "tests/Browser"
 
+# The jobs live in the internal _pest.yml, shared with pest.yml. Checks are
+# named "<your job> / Pest Browser / Run Pest Browser Tests" (and
+# "/ Resolve test database").
 jobs:
-  # A job's services can't come from a composite action, so the test database
-  # is described here, by an action of this repo checked out at the very
-  # commit this workflow runs from (docs/adr/0001), and the test job builds
-  # its one service from these outputs.
-  database:
-    name: Resolve test database
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      image: ${{ steps.database.outputs.image }}
-      ports: ${{ steps.database.outputs.ports }}
-      options: ${{ steps.database.outputs.options }}
-      env: ${{ steps.database.outputs.env }}
-      connection: ${{ steps.database.outputs.connection }}
-    steps:
-      - name: Checkout ci-pipeline
-        uses: actions/checkout@v5
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .ci-pipeline
-          sparse-checkout: .github/actions/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      # Out of the workspace, so no tool scans it, and still there when the
-      # actions' post steps run at the end of the job.
-      - name: Move ci-pipeline out of the workspace
-        run: |
-          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
-            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
-            exit 1
-          fi
-          rm -rf "$RUNNER_TEMP/ci-pipeline"
-          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
-
-      - name: Resolve test database
-        id: database
-        uses: ./../../_temp/ci-pipeline/.github/actions/test-database
-        with:
-          database: ${{ inputs.database }}
-          version: ${{ inputs.database-version }}
-
   pest-browser:
-    name: Run Pest Browser Tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    name: Pest Browser
     permissions:
       contents: read
-    needs: database
-    services:
-      # An empty image (database "none") makes GitHub Actions skip the service.
-      database:
-        image: ${{ needs.database.outputs.image }}
-        env: ${{ fromJSON(needs.database.outputs.env) }}
-        ports: ${{ fromJSON(needs.database.outputs.ports) }}
-        options: ${{ needs.database.outputs.options }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      # PHP and Node project setup live in actions of this repo, checked out at
-      # the very commit this workflow runs from (docs/adr/0001).
-      - name: Checkout ci-pipeline
-        uses: actions/checkout@v5
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .ci-pipeline
-          sparse-checkout: .github/actions/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      # Out of the workspace, so no tool scans it, and still there when the
-      # actions' post steps run at the end of the job.
-      - name: Move ci-pipeline out of the workspace
-        run: |
-          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
-            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
-            exit 1
-          fi
-          rm -rf "$RUNNER_TEMP/ci-pipeline"
-          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
-
-      - name: Set up PHP project
-        uses: ./../../_temp/ci-pipeline/.github/actions/setup-php-project
-        with:
-          working-directory: ${{ inputs.working-directory }}
-          fallback: ${{ inputs.php-version }}
-          laravel-env: "true"
-
-      - name: Set up Node project
-        uses: ./../../_temp/ci-pipeline/.github/actions/setup-node-project
-        with:
-          working-directory: ${{ inputs.working-directory }}
-          fallback: ${{ inputs.node-version }}
-
-      # Browser tests exercise the real frontend, so the production assets
-      # must exist (this also generates Wayfinder code for Laravel projects).
-      - name: Build assets
-        working-directory: ${{ inputs.working-directory }}
-        run: npm run build
-
-      # Chromium only: Pest's default browser, and one browser keeps the job
-      # fast. Run other browsers locally with `pest --browser firefox`.
-      - name: Install Playwright browser
-        working-directory: ${{ inputs.working-directory }}
-        run: npx playwright install chromium --with-deps
-
-      # The DB_* env vars are set only when there is a database, so with none
-      # phpunit.xml keeps full control (PHPUnit <env> entries never override
-      # real environment variables).
-      - name: Run Pest Browser Tests
-        working-directory: ${{ inputs.working-directory }}
-        env: ${{ fromJSON(needs.database.outputs.connection) }}
-        run: vendor/bin/pest ${{ inputs.suite-path }} --parallel
+    uses: ./.github/workflows/_pest.yml
+    with:
+      browser: true
+      suite-path: ${{ inputs.suite-path }}
+      working-directory: ${{ inputs.working-directory }}
+      php-version: ${{ inputs.php-version }}
+      node-version: ${{ inputs.node-version }}
+      database: ${{ inputs.database }}
+      database-version: ${{ inputs.database-version }}
