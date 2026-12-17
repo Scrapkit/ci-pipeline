@@ -5,6 +5,28 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-17
+
+### Added
+
+- **`rector-check.yml`** — runs `rector process --dry-run` against a PHP
+  project and fails when Rector would change something. It never writes to the
+  project: changes are applied locally with `vendor/bin/rector`. Findings show
+  up as PR annotations (`--output-format=github`), so the project needs Rector
+  2.0.10 or later.
+
+  Rector's cache is persisted between runs, so only changed files are
+  re-parsed — from Rector 2.6.3, the first release that keeps a file cache on
+  CI. The default `cache-directory` is where Rector caches when `rector.php`
+  says nothing; a project that sets `withCache(cacheDirectory: ...)` passes the
+  same path.
+
+  The PHP version comes from `composer.json#config.platform.php`, else the
+  highest version `require.php` allows, else the `php-version` fallback (`8.3`).
+  Unlike Pint Check, upper bounds written with a space (`< 8.4`) are dropped
+  too, and a bare major (`^8`) counts as `8.0`.
+  See [`examples/caller-rector-check.yml`](examples/caller-rector-check.yml).
+
 ## [1.1.0] - 2026-07-25
 
 ### Added

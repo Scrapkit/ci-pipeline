@@ -15,6 +15,7 @@ workflows just _run_ it.
 | Playwright     | [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml)           | Installs deps + browsers and runs Playwright E2E tests against a JS/TS project (`workflow_call`). |
 | Prettier Check | [`.github/workflows/prettier-check.yml`](.github/workflows/prettier-check.yml)   | Installs deps and runs `prettier --check` against the project (`workflow_call`).                  |
 | Pint Check     | [`.github/workflows/pint-check.yml`](.github/workflows/pint-check.yml)           | Installs deps and runs Laravel Pint in `--test` mode against a PHP project (`workflow_call`).      |
+| Rector Check   | [`.github/workflows/rector-check.yml`](.github/workflows/rector-check.yml)       | Installs deps and runs Rector in `--dry-run` mode against a PHP project (`workflow_call`).         |
 | PHPStan        | [`.github/workflows/phpstan.yml`](.github/workflows/phpstan.yml)                 | Installs Composer deps and runs PHPStan against a PHP project (`workflow_call`).                  |
 | Vite Build     | [`.github/workflows/vite-build.yml`](.github/workflows/vite-build.yml)           | Installs deps and runs the production Vite build + type check (`workflow_call`).                  |
 | Pest Browser   | [`.github/workflows/pest-browser.yml`](.github/workflows/pest-browser.yml)       | Installs PHP + Node deps, builds assets, installs Chromium and runs a Pest v4 browser suite (`workflow_call`). |
@@ -229,6 +230,48 @@ modifying files).
 | --- | --- | --- |
 | `working-directory` | `.` | Directory to check (contains `composer.json` / lockfile). |
 | `php-version` | `8.3` | Fallback PHP version. Auto-detected from `composer.json#require.php` when present. |
+
+## Using the Rector Check workflow
+
+In a consumer project, add `.github/workflows/rector.yml` (see
+[`examples/caller-rector-check.yml`](examples/caller-rector-check.yml)):
+
+```yaml
+name: Rector
+
+on:
+  pull_request:
+    paths: ["**/*.php", "composer.json", "composer.lock", "rector.php"]
+
+jobs:
+  rector:
+    uses: Scrapkit/ci-pipeline/.github/workflows/rector-check.yml@v1
+```
+
+The project just needs its own Rector setup — `rector/rector` **2.0.10 or later** in
+`require-dev` (the first release with `--output-format=github`), plus a `rector.php`.
+The workflow runs `composer install` and `vendor/bin/rector process --dry-run` for you
+(check-only: it fails when Rector would change something, and reports each file as a
+PR annotation). Apply the changes locally with `vendor/bin/rector`.
+
+Rector's cache is kept between runs, so a run only re-parses the files that changed.
+The workflow caches the directory Rector uses when `rector.php` says nothing
+(`/tmp/rector_cached_files`). If `rector.php` calls
+`withCache(cacheDirectory: ...)`, pass the same path as `cache-directory` (a relative
+path is taken from `working-directory`), or the cache is never saved.
+
+The cache only works from Rector **2.6.3**. Earlier releases detect CI and cache in
+memory, so nothing reaches the directory and every run parses every file: the check
+still passes or fails correctly, it is just slower. Before 2.6.0 a project can opt back
+in with `withCache(cacheClass: FileCacheStorage::class)`; 2.6.0–2.6.2 cannot.
+
+### Inputs
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `working-directory` | `.` | Directory to check (contains `composer.json` / lockfile). |
+| `php-version` | `8.3` | Fallback PHP version. Auto-detected from `composer.json` (`config.platform.php`, else the highest version `require.php` allows) when present. |
+| `cache-directory` | `/tmp/rector_cached_files` | Rector's cache directory (relative to `working-directory`). Set it only when `rector.php` sets its own with `withCache()`. |
 
 ## Using the PHPStan workflow
 

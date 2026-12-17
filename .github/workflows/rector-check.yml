@@ -1,0 +1,132 @@
+name: Rector Check
+
+# Reusable workflow: runs Rector in dry-run mode against a PHP project.
+# The project owns its own Rector config (rector.php) and dependencies; this
+# workflow just installs them and runs rector process --dry-run, failing when
+# Rector would change something. Needs Rector >= 2.0.10 (--output-format=github);
+# the cache only pays off from 2.6.3, before which Rector caches in memory on CI.
+# Call it from a consumer repo with:
+#   uses: Scrapkit/ci-pipeline/.github/workflows/rector-check.yml@v1
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory to check (contains composer.json / lockfile).
+        type: string
+        required: false
+        default: "."
+      php-version:
+        description: Fallback PHP version (used only if the project declares none).
+        type: string
+        required: false
+        default: "8.3"
+      cache-directory:
+        description: >-
+          Rector's cache directory, persisted between runs (relative paths are
+          taken from working-directory). Set it only if rector.php calls
+          withCache(cacheDirectory: ...); the default is where Rector caches when
+          the config says nothing.
+        type: string
+        required: false
+        default: "/tmp/rector_cached_files"
+
+jobs:
+  rector:
+    name: Run Rector Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve PHP version
+        id: php
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          FALLBACK: ${{ inputs.php-version }}
+        run: |
+          set -euo pipefail
+          # Adapt to the project: an explicit config.platform.php wins, else the
+          # declared constraint, else the fallback.
+          platform=""
+          constraint=""
+          if [ -f composer.json ]; then
+            platform=$(jq -r '.config.platform.php // empty' composer.json)
+            constraint=$(jq -r '.require.php // empty' composer.json)
+          fi
+          # Every version in the text, as major.minor: "8" -> 8.0, "7.4.33" -> 7.4.
+          versions() {
+            grep -oE '[0-9]+(\.[0-9]+)*' | sed -E 's/^([0-9]+)$/\1.0/; s/^([0-9]+\.[0-9]+).*/\1/'
+          }
+          if [ -n "$platform" ]; then
+            version=$(versions <<<"$platform" | head -n1 || true)
+          else
+            # Drop upper bounds (<8.4 / <= 8.3), then take the highest version
+            # left, so "^7.4 || ^8.1" resolves to 8.1 and ">= 8.1 < 8.4" to 8.1
+            # — never an excluded or end-of-life branch of the constraint.
+            version=$(sed -E 's/<=?[[:space:]]*[^ ,|]*//g' <<<"$constraint" | versions | sort -V | tail -n1 || true)
+          fi
+          echo "version=${version:-$FALLBACK}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ steps.php.outputs.version }}
+          coverage: none
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          # composer.json is included so the key never collapses to the bare
+          # restore-key (and freezes a stale cache) when composer.lock is absent.
+          key: ${{ runner.os }}-composer-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory), format('{0}/composer.json', inputs.working-directory)) }}
+          restore-keys: ${{ runner.os }}-composer-
+
+      - name: Install dependencies
+        working-directory: ${{ inputs.working-directory }}
+        # --no-scripts: rector only needs vendor binaries + autoload; consumer
+        # post-install hooks (e.g. artisan package:discover) may need a booted app.
+        run: composer install --no-interaction --prefer-dist --no-scripts
+
+      - name: Resolve Rector cache directory
+        id: rector-cache
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          CACHE_DIR: ${{ inputs.cache-directory }}
+        run: |
+          set -euo pipefail
+          # Rector reads a relative cacheDirectory from where it runs (the
+          # project), actions/cache from the workspace root: anchor it here.
+          case "$CACHE_DIR" in
+            /*) dir="$CACHE_DIR" ;;
+            *) dir="$PWD/$CACHE_DIR" ;;
+          esac
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Rector results
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.rector-cache.outputs.dir }}
+          # One entry per run, so every green run saves a fresh cache and
+          # branches start from their parent's. Falling back across rector.php /
+          # lockfile changes is safe: Rector's own cache hash covers the
+          # registered rules, sets and their configuration.
+          key: ${{ runner.os }}-rector-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory), format('{0}/rector.php', inputs.working-directory)) }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-rector-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory), format('{0}/rector.php', inputs.working-directory)) }}-
+            ${{ runner.os }}-rector-
+
+      - name: Run Rector Check
+        working-directory: ${{ inputs.working-directory }}
+        run: vendor/bin/rector process --dry-run --no-progress-bar --output-format=github

@@ -1,0 +1,31 @@
+# Example caller workflow.
+#
+# Copy this into a consumer project as `.github/workflows/rector.yml`.
+# It invokes the reusable Rector Check workflow from Scrapkit/ci-pipeline.
+#
+# The project just needs its own Rector setup (rector/rector >= 2.0.10 in
+# require-dev, plus a rector.php; the cache between runs needs >= 2.6.3). This workflow runs `composer install` and
+# `vendor/bin/rector process --dry-run` for you, and fails when Rector would
+# change something. Fix locally with `vendor/bin/rector`.
+name: Rector
+
+on:
+  pull_request:
+    paths:
+      - "**/*.php"
+      - "composer.json"
+      - "composer.lock"
+      - "rector.php"
+      - ".github/workflows/rector.yml"
+
+jobs:
+  rector:
+    uses: Scrapkit/ci-pipeline/.github/workflows/rector-check.yml@v1
+    with:
+      # All inputs are optional. The PHP version is auto-detected from the
+      # project (composer.json#config.platform.php, else require.php);
+      # php-version below is only the fallback.
+      php-version: "8.3"
+      # Only if rector.php sets withCache(cacheDirectory: ...): point this at
+      # the same directory so the Rector cache survives between runs.
+      # cache-directory: "/tmp/rector"
