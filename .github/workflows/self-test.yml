@@ -177,15 +177,18 @@ jobs:
 
   # End to end: reusable workflows check out ci-pipeline at their own commit
   # (job.workflow_sha), move it out of the workspace and use the shared
-  # actions from there, post steps included (Composer and npm caches).
+  # actions from there, post steps included (Composer and npm caches). Pint
+  # Check and Prettier Check go through the internal _php-tool.yml and
+  # _node-tool.yml, so each covers the job of its whole family: PHPStan, and
+  # ESLint, Vitest and Playwright, differ from them only in the command.
   pint-check:
-    name: Pint Check on the fixture project
+    name: Pint Check (PHP tools) on the fixture project
     uses: ./.github/workflows/pint-check.yml
     with:
       working-directory: tests/fixture-project
 
   prettier-check:
-    name: Prettier Check on the Node fixture project
+    name: Prettier Check (Node tools) on the Node fixture project
     uses: ./.github/workflows/prettier-check.yml
     with:
       working-directory: tests/fixture-node-project

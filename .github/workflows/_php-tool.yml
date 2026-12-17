@@ -1,0 +1,88 @@
+name: PHP tool (internal)
+
+# Internal: called only by phpstan.yml and pint-check.yml, which are the public
+# interface. Not meant to be called directly: its inputs may change in any
+# release. One copy of the job that sets a PHP project up and runs a tool on
+# it; each caller says which command to run. A local `uses:` in a called
+# workflow resolves at that workflow's own commit, and so does
+# `job.workflow_sha` here (docs/adr/0001).
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: Name of the job, e.g. "Run PHPStan".
+        type: string
+        required: true
+      run:
+        description: Command run in working-directory once the project is set up (bash, -e and pipefail).
+        type: string
+        required: true
+      timeout-minutes:
+        description: Timeout of the job.
+        type: number
+        required: false
+        default: 5
+      composer-scripts:
+        description: Passed to setup-php-project ("true" or "false").
+        type: string
+        required: false
+        default: "true"
+      working-directory:
+        description: See the calling workflow.
+        type: string
+        required: false
+        default: "."
+      php-version:
+        description: See the calling workflow.
+        type: string
+        required: false
+        default: ""
+
+jobs:
+  tool:
+    name: ${{ inputs.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      # PHP project setup lives in an action of this repo, checked out at the
+      # very commit this workflow runs from (docs/adr/0001).
+      - name: Checkout ci-pipeline
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-pipeline
+          sparse-checkout: .github/actions/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # Out of the workspace, so no tool scans it, and still there when the
+      # actions' post steps run at the end of the job.
+      - name: Move ci-pipeline out of the workspace
+        run: |
+          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
+            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ci-pipeline"
+          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
+
+      - name: Set up PHP project
+        uses: ./../../_temp/ci-pipeline/.github/actions/setup-php-project
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          fallback: ${{ inputs.php-version }}
+          composer-scripts: ${{ inputs.composer-scripts }}
+
+      # The command comes through the environment, never pasted into the
+      # script; the env section of the step's log shows it.
+      - name: ${{ inputs.name }}
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          RUN: ${{ inputs.run }}
+        run: bash -eo pipefail -c "$RUN"

@@ -19,49 +19,19 @@ on:
         required: false
         default: ""
 
+# The job lives in the internal _php-tool.yml, shared with the other PHP tools.
+# Checks are named "<your job> / Pint Check / Run Pint Check".
 jobs:
   pint:
-    name: Run Pint Check
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    name: Pint Check
     permissions:
       contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      # PHP project setup lives in an action of this repo, checked out at the
-      # very commit this workflow runs from (docs/adr/0001).
-      - name: Checkout ci-pipeline
-        uses: actions/checkout@v5
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .ci-pipeline
-          sparse-checkout: .github/actions/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      # Out of the workspace, so no tool scans it, and still there when the
-      # actions' post steps run at the end of the job.
-      - name: Move ci-pipeline out of the workspace
-        run: |
-          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
-            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
-            exit 1
-          fi
-          rm -rf "$RUNNER_TEMP/ci-pipeline"
-          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
-
-      - name: Set up PHP project
-        uses: ./../../_temp/ci-pipeline/.github/actions/setup-php-project
-        with:
-          working-directory: ${{ inputs.working-directory }}
-          fallback: ${{ inputs.php-version }}
-          # pint only needs vendor binaries + autoload; consumer post-install hooks
-          # (e.g. artisan package:discover) may need a booted app.
-          composer-scripts: false
-
-      - name: Run Pint Check
-        working-directory: ${{ inputs.working-directory }}
-        run: ./vendor/bin/pint --test
+    uses: ./.github/workflows/_php-tool.yml
+    with:
+      name: Run Pint Check
+      # pint only needs vendor binaries + autoload; consumer post-install hooks
+      # (e.g. artisan package:discover) may need a booted app.
+      composer-scripts: "false"
+      run: ./vendor/bin/pint --test
+      working-directory: ${{ inputs.working-directory }}
+      php-version: ${{ inputs.php-version }}

@@ -41,6 +41,12 @@ consumer's, and `job.workflow_sha` in the nested jobs is `_pest.yml`'s commit
 in `ci-pipeline` (checked with a spike before the change), so the checkout above
 works there unchanged.
 
+Since 2.4.0 the PHP tools (PHPStan, Pint Check) and the Node tools (ESLint,
+Prettier Check, Vitest, Playwright) do the same through `_php-tool.yml` and
+`_node-tool.yml`: one job that checks `ci-pipeline` out, moves it, sets the
+project up and runs the command its public workflow hands over. The checkout
+and move steps went from thirteen copies to six.
+
 ## Considered Options
 
 - **Reference the action at the moving major tag (`@v2`).** Simplest, but a workflow
@@ -94,4 +100,6 @@ works there unchanged.
   checkout and move steps differ from the shared ones, if it removes `.ci-pipeline`
   or uses an action from it, if a Node workflow sets Node up or installs npm
   packages itself, or if a test database workflow's database job or service differs
-  from the shared ones.
+  from the shared ones, or if a public workflow that calls an internal one
+  (`_*.yml`) runs steps or sets something up itself, or leaves one of its
+  inputs unused.

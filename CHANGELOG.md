@@ -5,6 +5,25 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **The PHP and Node tools share their job.** PHPStan and Pint Check now call
+  the internal `.github/workflows/_php-tool.yml`; ESLint, Prettier Check,
+  Vitest and Playwright call `.github/workflows/_node-tool.yml`. Each holds the
+  project setup once, and the public workflow says only which command to run.
+  Inputs, setup and commands are the same as before; Playwright installs its
+  browsers in the same step as the tests.
+- **Their check names have one more level**, as Pest's did in 2.3.0: an ESLint
+  run now shows up as `<your job> / ESLint / Run ESLint` (was
+  `<your job> / Run ESLint`), and likewise `PHPStan / Run PHPStan`,
+  `Pint Check / Run Pint Check`, `Prettier Check / Run Prettier Check`,
+  `Vitest / Run Vitest Tests` and `Playwright / Run Playwright E2E Tests`. If a
+  branch protection rule or ruleset requires these checks, update it to the
+  new names. Don't call `_php-tool.yml` or `_node-tool.yml` directly: they are
+  not part of the public interface.
+
 ## [2.3.0] - 2026-12-17
 
 ### Changed

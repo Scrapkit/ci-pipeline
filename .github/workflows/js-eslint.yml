@@ -23,46 +23,16 @@ on:
         required: false
         default: "0"
 
+# The job lives in the internal _node-tool.yml, shared with the other Node tools.
+# Checks are named "<your job> / ESLint / Run ESLint".
 jobs:
   eslint:
-    name: Run ESLint
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    name: ESLint
     permissions:
       contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      # Node project setup lives in an action of this repo, checked out at the
-      # very commit this workflow runs from (docs/adr/0001).
-      - name: Checkout ci-pipeline
-        uses: actions/checkout@v5
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .ci-pipeline
-          sparse-checkout: .github/actions/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      # Out of the workspace, so no tool scans it, and still there when the
-      # actions' post steps run at the end of the job.
-      - name: Move ci-pipeline out of the workspace
-        run: |
-          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
-            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
-            exit 1
-          fi
-          rm -rf "$RUNNER_TEMP/ci-pipeline"
-          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
-
-      - name: Set up Node project
-        uses: ./../../_temp/ci-pipeline/.github/actions/setup-node-project
-        with:
-          working-directory: ${{ inputs.working-directory }}
-          fallback: ${{ inputs.node-version }}
-
-      - name: Run ESLint
-        working-directory: ${{ inputs.working-directory }}
-        run: npx eslint . --max-warnings ${{ inputs.max-warnings }}
+    uses: ./.github/workflows/_node-tool.yml
+    with:
+      name: Run ESLint
+      run: npx eslint . --max-warnings ${{ inputs.max-warnings }}
+      working-directory: ${{ inputs.working-directory }}
+      node-version: ${{ inputs.node-version }}
