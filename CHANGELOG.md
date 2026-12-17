@@ -9,9 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `actions/checkout` and `actions/cache` move from v4 to v5, which run on
-  Node 24. The v4 releases target Node 20, which GitHub deprecated: every run
-  warned and forced them onto Node 24 anyway.
+- `actions/checkout`, `actions/cache` and `actions/setup-node` move from v4 to
+  v5, which run on Node 24. The v4 releases target Node 20, which GitHub
+  deprecated: every run warned and forced them onto Node 24 anyway.
+  setup-node v5 also turns npm caching on by itself when `package.json` has a
+  `packageManager` field; the workflows already set `cache: npm`, so nothing
+  changes for them.
 - This repository's own release pipeline calls `github-release.yml@v2`.
 
 ## [2.0.0] - 2026-12-17
