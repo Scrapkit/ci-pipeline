@@ -23,12 +23,13 @@ on:
 jobs:
   build:
     uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@v2
-    with:
-      # All inputs are optional. Node and PHP versions are auto-detected from
-      # the project (PHP never below the 8.3 floor); the values below are only
-      # fallbacks.
-      node-version: "26"
-      php-version: "8.4"
+    # with:
+      # All inputs are optional: uncomment `with:` and the ones you need.
+      # Node and PHP versions are auto-detected from the project (PHP never
+      # below the 8.3 floor); when it declares none, the workflows' own
+      # fallbacks apply (see the README). Uncomment to pick other fallbacks:
+      # node-version: "24"
+      # php-version: "8.5"
       # The type check runs after the build (so generated code, like
       # Wayfinder's, already exists). Pass an empty string to skip it.
       # type-check-script: ""

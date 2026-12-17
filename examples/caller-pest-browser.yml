@@ -28,10 +28,11 @@ jobs:
     uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@v2
     with:
       # All inputs are optional. PHP and Node versions are auto-detected from
-      # the project (PHP never below the 8.3 floor); the values below are only
-      # fallbacks.
-      php-version: "8.4"
-      node-version: "26"
+      # the project (PHP never below the 8.3 floor); when it declares none, the
+      # workflows' own fallbacks apply (see the README). Uncomment to pick
+      # other fallbacks:
+      # php-version: "8.5"
+      # node-version: "24"
       # Set database to "mariadb", "mysql" or "postgres" if the suite needs a
       # real database (Sail's testing-database convention); database-version
       # picks the image tag, left out for the engine's default.

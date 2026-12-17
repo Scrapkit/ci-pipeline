@@ -20,12 +20,13 @@ on:
 jobs:
   pest:
     uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@v2
-    with:
-      # All inputs are optional. The PHP version is auto-detected from the
-      # project (composer.json config.platform.php, else require.php) and
-      # never goes below the 8.3 floor; php-version below is only the
-      # fallback.
-      php-version: "8.4"
+    # with:
+      # All inputs are optional: uncomment `with:` and the ones you need.
+      # The PHP version is auto-detected from the project (composer.json
+      # config.platform.php, else require.php) and never goes below the 8.3
+      # floor; when it declares none, the workflows' own fallback applies (see
+      # the README). Uncomment to pick another fallback:
+      # php-version: "8.5"
       # Set database to "mariadb", "mysql" or "postgres" if the suite needs a
       # real database: it starts that service with a `testing` database (no
       # password) and points the DB_* env vars at it. database-version picks

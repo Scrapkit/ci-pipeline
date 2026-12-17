@@ -15,10 +15,10 @@ on:
         required: false
         default: "."
       node-version:
-        description: Fallback Node.js version (used only if the project declares none).
+        description: Fallback Node.js version, used only if the project declares none; empty for the workflows' own fallback Node version (see the README).
         type: string
         required: false
-        default: "26"
+        default: ""
 
 jobs:
   prettier-check:

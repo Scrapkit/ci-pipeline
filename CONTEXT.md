@@ -29,7 +29,9 @@ to it. It moves only with a major release of the workflows.
 _Avoid_: minimum version, min PHP
 
 **Fallback PHP version**:
-The PHP version a workflow runs on when the consumer project declares none.
+The PHP version a workflow runs on when the consumer project declares none: the
+workflows' own, kept in one place and bumped by hand with a release, unless the consumer
+project picks another through the `php-version` input.
 _Avoid_: default PHP
 
 **PHP project setup**:
@@ -54,7 +56,9 @@ turns it into a version.
 _Avoid_: required version, engines version
 
 **Fallback Node version**:
-The Node version a workflow runs on when the consumer project declares none.
+The Node version a workflow runs on when the consumer project declares none: the
+workflows' own (the current LTS), kept in one place and bumped by hand with a release,
+unless the consumer project picks another through the `node-version` input.
 _Avoid_: default Node
 
 ## Test database

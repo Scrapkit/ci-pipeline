@@ -5,6 +5,18 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Fallback PHP and Node versions kept in one place.** The `php-version` and
+  `node-version` inputs now default to empty, which means the workflows' own
+  fallback: PHP 8.4 and Node 26, as before, now set once in the shared actions
+  instead of in every workflow. A project that leaves the inputs out runs on the
+  same versions as before, and so does one that passes them; from now on the
+  first follows the fallback when a release bumps it. The examples no longer
+  pass these inputs, so a copied caller does not freeze today's fallback.
+
 ## [2.2.1] - 2026-12-17
 
 ### Changed

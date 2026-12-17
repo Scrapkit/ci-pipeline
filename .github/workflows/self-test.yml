@@ -64,7 +64,6 @@ jobs:
         uses: ./.github/actions/setup-php-project
         with:
           working-directory: tests/fixture-project
-          fallback: "8.4"
           laravel-env: "true"
 
       - name: Assert the PHP project setup
@@ -79,7 +78,7 @@ jobs:
 
   # The script and the step are covered above; this runs the action through
   # its interface and hands its outputs to setup-node, as the workflows do.
-  # The fixture declares Node 24 in .nvmrc, not the fallback 26.
+  # The fixture declares Node 24 in .nvmrc, so the fallback is not used.
   resolve-node:
     name: Node version resolution
     runs-on: ubuntu-latest
@@ -93,7 +92,6 @@ jobs:
         uses: ./.github/actions/resolve-node
         with:
           working-directory: tests/fixture-node-project
-          fallback: "26"
 
       - name: Setup Node.js
         uses: actions/setup-node@v6

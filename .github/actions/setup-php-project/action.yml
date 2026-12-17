@@ -13,8 +13,11 @@ inputs:
     required: false
     default: "."
   fallback:
-    description: Fallback PHP version, used when the project declares none.
-    required: true
+    description: >-
+      Fallback PHP version, used when the project declares none. Empty for the
+      workflows' own, kept in resolve-php.sh.
+    required: false
+    default: ""
   composer-scripts:
     description: >-
       "false" installs with --no-scripts, for tools that only need vendor

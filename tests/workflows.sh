@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Every workflow that runs on PHP (it has a php-version input) must set PHP up
-# through the shared action, with the same fallback PHP version, and never
+# through the shared action, passing that input as the fallback, empty by
+# default so the action's own fallback PHP version applies, and never
 # install PHP or Composer packages itself. The workflows that boot the Laravel
 # app (pest, pest-browser, vite-build) ask the action for the Laravel
 # environment; the others, checks among them, never do. No workflow creates the
 # .env itself.
 #
 # Every workflow that runs on Node (it has a node-version input) must resolve
-# its Node version through the shared action, with the same fallback Node
-# version, then set Node up with the one setup-node step below, after the
+# its Node version through the shared action, passing that input as the
+# fallback, empty by default like php-version, then set Node up with the one setup-node step below, after the
 # ci-pipeline checkout is gone (setup-node has a post step, which can't run
 # from inside .ci-pipeline: docs/adr/0001).
 #
@@ -110,7 +111,8 @@ for wf in $(grep -l '^      php-version:' *.yml); do
       grep -q 'laravel-env:' "$wf" && problems+=("asks for the Laravel environment") ;;
   esac
   checkout_problems "$wf"
-  grep -A4 '^      php-version:' "$wf" | grep -q 'default: "8.4"' || problems+=("php-version default is not 8.4")
+  grep -A4 '^      php-version:' "$wf" | grep -qx '        default: ""' || problems+=("php-version default is not empty")
+  grep -qx '          fallback: ${{ inputs.php-version }}' "$wf" || problems+=("does not pass php-version as the fallback")
   report "php  $wf"
 done
 # Guards the selection itself: if the input is renamed, nothing is checked.
@@ -133,7 +135,8 @@ for wf in $(grep -l '^      node-version:' *.yml); do
   remove=$(line_of "$wf" 'run: rm -rf .ci-pipeline')
   setup=$(line_of "$wf" 'uses: actions/setup-node@')
   [ "$resolve" -lt "$remove" ] && [ "$remove" -lt "$setup" ] || problems+=("not in the order resolve-node, remove .ci-pipeline, setup-node")
-  grep -A4 '^      node-version:' "$wf" | grep -q 'default: "26"' || problems+=("node-version default is not 26")
+  grep -A4 '^      node-version:' "$wf" | grep -qx '        default: ""' || problems+=("node-version default is not empty")
+  grep -qx '          fallback: ${{ inputs.node-version }}' "$wf" || problems+=("does not pass node-version as the fallback")
   report "node $wf"
 done
 if [ "$checked" -eq 0 ]; then

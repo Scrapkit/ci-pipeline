@@ -24,7 +24,8 @@ jobs:
     uses: Scrapkit/ci-pipeline/.github/workflows/js-eslint.yml@v2
     with:
       # All inputs are optional. The Node version is auto-detected from the
-      # project (.nvmrc / .node-version / package.json); node-version
-      # below is only the fallback.
-      node-version: "26"
+      # project (.nvmrc / .node-version / package.json); when it declares
+      # none, the workflows' own fallback applies (see the README). Uncomment
+      # to pick another fallback:
+      # node-version: "24"
       max-warnings: "0"
