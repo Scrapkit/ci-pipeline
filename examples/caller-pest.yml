@@ -19,12 +19,13 @@ on:
 
 jobs:
   pest:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@v2
     with:
       # All inputs are optional. The PHP version is auto-detected from the
-      # project (composer.json#require.php); php-version below is only the
+      # project (composer.json config.platform.php, else require.php) and
+      # never goes below the 8.3 floor; php-version below is only the
       # fallback.
-      php-version: "8.3"
+      php-version: "8.4"
       # Set database to "mariadb" if the suite needs a real database: it starts
       # a MariaDB service with a `testing` database (root, no password) and
       # points the DB_* env vars at it.

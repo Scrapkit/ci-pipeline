@@ -15,3 +15,19 @@ A workflow that runs a tool able to fix code, only in verify mode: it fails if t
 would change something and never writes to the consumer project (Pint Check, Prettier
 Check, Rector Check).
 _Avoid_: lint workflow, fixer workflow
+
+## PHP version
+
+**Declared PHP version**:
+The PHP version a consumer project asks for in `composer.json`: the platform PHP if
+set, else the lowest version of the newest branch its constraint allows.
+_Avoid_: required version, target version
+
+**PHP floor**:
+The oldest PHP branch any workflow runs on; a declared PHP version below it is raised
+to it. It moves only with a major release of the workflows.
+_Avoid_: minimum version, min PHP
+
+**Fallback PHP version**:
+The PHP version a workflow runs on when the consumer project declares none.
+_Avoid_: default PHP

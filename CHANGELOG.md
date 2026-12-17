@@ -5,6 +5,42 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-17
+
+The PHP version every workflow runs on is now picked one way, and never below
+a supported branch. Moving from `@v1` to `@v2` can turn a green pipeline red:
+read **Changed** first. A project that has to stay on an older PHP stays on
+`@v1`, which keeps the 1.x behaviour.
+
+### Changed
+
+- **PHP floor: nothing runs below 8.3.** A project declaring `^8.1` ran on
+  8.1, end of life since December 2025; it now runs on 8.3. Test suites can
+  surface deprecations, and a `composer.lock` with a package capped below 8.3
+  fails to install. Every raise prints a warning annotation that names the
+  floor and points back to `@v1`. The floor moves only with a major release.
+- **Fallback PHP version is 8.4 everywhere.** It was 8.3 for Pint Check,
+  Rector Check, Pest and Vite Build. It applies only when `composer.json`
+  declares no PHP.
+- **Pest, Pest Browser and Vite Build read the newest branch.** They took the
+  first version in `require.php`, so `^7.4 || ^8.1` ran on 7.4; it now gives
+  8.1, raised to the floor. PHPStan took the first version too, and now also
+  drops upper bounds (`>= 8.4 < 8.6` gives 8.4, not 8.6).
+- All six workflows that set up PHP (Pint Check, Rector Check, PHPStan, Pest,
+  Pest Browser, Vite Build) follow the same rules, described in the README's
+  "PHP version" section.
+- The documented refs move to `@v2`.
+
+### Added
+
+- `.github/actions/resolve-php`, the one place the PHP version is picked. The
+  workflows check it out at their own commit (`job.workflow_sha`) into
+  `.ci-pipeline`, so a pinned workflow never runs a newer copy of the action.
+  This relies on contexts GitHub Enterprise Server does not have. See
+  [ADR 0001](docs/adr/0001-shared-action-checked-out-at-workflow-sha.md).
+- `self-test.yml`, testing the action's cases and running Pint Check end to
+  end on a fixture project, on pushes and PRs that touch `.github/` or `tests/`.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added

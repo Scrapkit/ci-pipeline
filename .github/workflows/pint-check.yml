@@ -4,7 +4,7 @@ name: Pint Check
 # The project owns its own Pint config (pint.json) and dependencies; this
 # workflow just installs them and runs pint --test. Call it from a consumer
 # repo with:
-#   uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@v1
+#   uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@v2
 on:
   workflow_call:
     inputs:
@@ -14,10 +14,10 @@ on:
         required: false
         default: "."
       php-version:
-        description: Fallback PHP version (used only if the project declares none).
+        description: Fallback PHP version, used only if the project declares none (never below the 8.3 floor).
         type: string
         required: false
-        default: "8.3"
+        default: "8.4"
 
 jobs:
   pint:
@@ -30,28 +30,28 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # The PHP resolution lives in an action of this repo, checked out at the
+      # very commit this workflow runs from (docs/adr/0001).
+      - name: Checkout ci-pipeline
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-pipeline
+          sparse-checkout: .github/actions/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Resolve PHP version
         id: php
-        shell: bash
-        working-directory: ${{ inputs.working-directory }}
-        env:
-          FALLBACK: ${{ inputs.php-version }}
-        run: |
-          set -euo pipefail
-          # Adapt to the project: prefer its declared PHP constraint, else fall back.
-          constraint=""
-          if [ -f composer.json ]; then
-            constraint=$(jq -r '.require.php // empty' composer.json)
-          fi
-          # Drop upper bounds (<8.4 / <= 8.3), then take the highest version
-          # left, as major.minor ("8" -> 8.0, "7.4.33" -> 7.4), so "^7.4 || ^8.1"
-          # resolves to 8.1 and ">= 8.1 < 8.4" to 8.1 — never an excluded or
-          # end-of-life branch of the constraint.
-          version=$(sed -E 's/<=?[[:space:]]*[^ ,|]*//g' <<<"$constraint" \
-            | grep -oE '[0-9]+(\.[0-9]+)*' \
-            | sed -E 's/^([0-9]+)$/\1.0/; s/^([0-9]+\.[0-9]+).*/\1/' \
-            | sort -V | tail -n1 || true)
-          echo "version=${version:-$FALLBACK}" >> "$GITHUB_OUTPUT"
+        uses: ./.ci-pipeline/.github/actions/resolve-php
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          fallback: ${{ inputs.php-version }}
+
+      # Gone before any tool scans the workspace (Tailwind reads every file).
+      - name: Remove ci-pipeline checkout
+        run: rm -rf .ci-pipeline
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2

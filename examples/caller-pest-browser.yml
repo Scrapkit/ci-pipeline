@@ -25,10 +25,11 @@ on:
 
 jobs:
   pest-browser:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@v2
     with:
       # All inputs are optional. PHP and Node versions are auto-detected from
-      # the project; the values below are only fallbacks.
+      # the project (PHP never below the 8.3 floor); the values below are only
+      # fallbacks.
       php-version: "8.4"
       node-version: "22"
       # Set database to "mariadb" if the suite needs a real database (Sail's

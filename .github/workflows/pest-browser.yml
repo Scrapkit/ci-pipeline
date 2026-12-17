@@ -5,7 +5,7 @@ name: Pest Browser
 # stack: PHP + Composer deps, built Vite assets (real JS, no withoutVite), a
 # Playwright browser, and optionally a database. Call it from a consumer repo
 # with:
-#   uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@v1
+#   uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@v2
 on:
   workflow_call:
     inputs:
@@ -15,7 +15,7 @@ on:
         required: false
         default: "."
       php-version:
-        description: Fallback PHP version (used only if the project declares none).
+        description: Fallback PHP version, used only if the project declares none (never below the 8.3 floor).
         type: string
         required: false
         default: "8.4"
@@ -61,21 +61,28 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # The PHP resolution lives in an action of this repo, checked out at the
+      # very commit this workflow runs from (docs/adr/0001).
+      - name: Checkout ci-pipeline
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-pipeline
+          sparse-checkout: .github/actions/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Resolve PHP version
         id: php
-        shell: bash
-        working-directory: ${{ inputs.working-directory }}
-        env:
-          FALLBACK: ${{ inputs.php-version }}
-        run: |
-          set -euo pipefail
-          # Adapt to the project: prefer its declared PHP version, else fall back.
-          VERSION=""
-          if [ -f composer.json ]; then
-            CONSTRAINT=$(jq -r '.require.php // empty' composer.json)
-            VERSION=$(grep -oE '[0-9]+\.[0-9]+' <<< "$CONSTRAINT" | head -n1 || true)
-          fi
-          echo "version=${VERSION:-$FALLBACK}" >> "$GITHUB_OUTPUT"
+        uses: ./.ci-pipeline/.github/actions/resolve-php
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          fallback: ${{ inputs.php-version }}
+
+      # Gone before any tool scans the workspace (Tailwind reads every file).
+      - name: Remove ci-pipeline checkout
+        run: rm -rf .ci-pipeline
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2

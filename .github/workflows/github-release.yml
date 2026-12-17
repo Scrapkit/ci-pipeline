@@ -1,7 +1,7 @@
 # Apre la GitHub Release per il tag che l'ha attivata, con le note prese dalla
 # sezione corrispondente del CHANGELOG.
 #
-#   uses: Scrapkit/ci-pipeline/.github/workflows/github-release.yml@v1
+#   uses: Scrapkit/ci-pipeline/.github/workflows/github-release.yml@v2
 #
 # Il caller DEVE concedere `permissions: contents: write`: un reusable workflow
 # eredita i permessi di chi lo chiama e non può ampliarli.

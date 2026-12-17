@@ -20,4 +20,4 @@ permissions:
 
 jobs:
   github-release:
-    uses: Scrapkit/ci-pipeline/.github/workflows/github-release.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/github-release.yml@v2

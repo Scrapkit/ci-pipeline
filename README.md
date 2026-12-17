@@ -21,6 +21,28 @@ workflows just _run_ it.
 | Pest Browser   | [`.github/workflows/pest-browser.yml`](.github/workflows/pest-browser.yml)       | Installs PHP + Node deps, builds assets, installs Chromium and runs a Pest v4 browser suite (`workflow_call`). |
 | GitHub Release | [`.github/workflows/github-release.yml`](.github/workflows/github-release.yml)   | Opens the GitHub Release for the pushed tag, with the notes taken from the CHANGELOG (`workflow_call`).        |
 
+Reference a workflow by its moving major tag (`@v2`); pin an exact release
+(`@v2.0.0`) only when you need to hold one back.
+
+## PHP version
+
+Every workflow that sets up PHP (Pint Check, Rector Check, PHPStan, Pest, Pest
+Browser, Vite Build for Laravel projects) picks the version the same way:
+
+1. **Declared PHP version** — `composer.json#config.platform.php` if set, else the
+   lowest version of the newest branch `require.php` allows. `^8.3 || ^8.5` gives
+   8.5, `>= 8.4 < 8.6` gives 8.4.
+2. **Fallback PHP version** — the `php-version` input (`8.4`), when the project
+   declares none.
+3. **PHP floor** — nothing runs below **8.3**: a lower version is raised to it, with
+   a warning annotation on the run. The floor moves only with a new major (`v3`, …),
+   never under a pinned major.
+
+A project that has to stay on an older PHP stays on `@v1`. The logic lives in
+[`.github/actions/resolve-php`](.github/actions/resolve-php), which the workflows
+check out at their own commit — see
+[ADR 0001](docs/adr/0001-shared-action-checked-out-at-workflow-sha.md).
+
 ## Using the ESLint workflow
 
 In a consumer project, add `.github/workflows/lint.yml` (see
@@ -40,7 +62,7 @@ on:
 
 jobs:
   eslint:
-    uses: Scrapkit/ci-pipeline/.github/workflows/js-eslint.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/js-eslint.yml@v2
     with:
       max-warnings: "0"
 ```
@@ -77,7 +99,7 @@ on:
 
 jobs:
   vitest:
-    uses: Scrapkit/ci-pipeline/.github/workflows/vitest.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/vitest.yml@v2
 ```
 
 The project just needs its own Vitest setup — `vitest` in `devDependencies`, plus an
@@ -110,7 +132,7 @@ on:
 
 jobs:
   pest:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@v2
 ```
 
 The project just needs its own Pest setup — `pestphp/pest` in `require-dev`,
@@ -131,7 +153,7 @@ that real environment variables always win over non-forced `<env>` entries in
 | Input               | Default | Description                                                                        |
 | ------------------- | ------- | ---------------------------------------------------------------------------------- |
 | `working-directory` | `.`     | Directory to test (contains `composer.json` / `composer.lock`).                    |
-| `php-version`       | `8.3`   | Fallback PHP version. Auto-detected from `composer.json#require.php` when present. |
+| `php-version` | `8.4` | Fallback PHP version, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
 | `database`          | `none`  | Set to `mariadb` to start a MariaDB service with a `testing` database.             |
 
 ## Using the Playwright workflow
@@ -155,7 +177,7 @@ on:
 
 jobs:
   playwright:
-    uses: Scrapkit/ci-pipeline/.github/workflows/playwright.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/playwright.yml@v2
 ```
 
 The project just needs its own Playwright setup — `@playwright/test` in
@@ -188,7 +210,7 @@ on:
 
 jobs:
   prettier:
-    uses: Scrapkit/ci-pipeline/.github/workflows/prettier-check.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/prettier-check.yml@v2
 ```
 
 The project just needs its own Prettier setup — `prettier` in `devDependencies`,
@@ -216,7 +238,7 @@ on:
 
 jobs:
   pint:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@v2
 ```
 
 The project just needs its own Pint setup — `laravel/pint` in `require-dev`, plus an
@@ -229,7 +251,7 @@ modifying files).
 | Input | Default | Description |
 | --- | --- | --- |
 | `working-directory` | `.` | Directory to check (contains `composer.json` / lockfile). |
-| `php-version` | `8.3` | Fallback PHP version. Auto-detected from `composer.json#require.php` when present. |
+| `php-version` | `8.4` | Fallback PHP version, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
 
 ## Using the Rector Check workflow
 
@@ -245,7 +267,7 @@ on:
 
 jobs:
   rector:
-    uses: Scrapkit/ci-pipeline/.github/workflows/rector-check.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/rector-check.yml@v2
 ```
 
 The project just needs its own Rector setup — `rector/rector` **2.0.10 or later** in
@@ -270,7 +292,7 @@ in with `withCache(cacheClass: FileCacheStorage::class)`; 2.6.0–2.6.2 cannot.
 | Input | Default | Description |
 | --- | --- | --- |
 | `working-directory` | `.` | Directory to check (contains `composer.json` / lockfile). |
-| `php-version` | `8.3` | Fallback PHP version. Auto-detected from `composer.json` (`config.platform.php`, else the highest version `require.php` allows) when present. |
+| `php-version` | `8.4` | Fallback PHP version, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
 | `cache-directory` | `/tmp/rector_cached_files` | Rector's cache directory (relative to `working-directory`). Set it only when `rector.php` sets its own with `withCache()`. |
 
 ## Using the PHPStan workflow
@@ -287,7 +309,7 @@ on:
 
 jobs:
   phpstan:
-    uses: Scrapkit/ci-pipeline/.github/workflows/phpstan.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/phpstan.yml@v2
 ```
 
 The project just needs its own PHPStan setup — `phpstan/phpstan` (or `larastan`)
@@ -299,7 +321,7 @@ in `require-dev`, plus a `phpstan.neon`. The workflow runs `composer install` an
 | Input | Default | Description |
 | --- | --- | --- |
 | `working-directory` | `.` | Directory to analyse (contains `composer.json` / `composer.lock`). |
-| `php-version` | `8.4` | Fallback PHP version. Auto-detected from `composer.json` (`config.platform.php` / `require.php`) when present. |
+| `php-version` | `8.4` | Fallback PHP version, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
 
 ## Using the Vite Build workflow
 
@@ -323,7 +345,7 @@ on:
 
 jobs:
   build:
-    uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@v2
 ```
 
 The project just needs its own Vite setup — `vite` in `devDependencies`, plus a
@@ -343,7 +365,7 @@ build so such generated code already exists.
 | ------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`           | Directory to build (contains `package.json` / lockfile).                                                         |
 | `node-version`      | `22`          | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
-| `php-version`       | `8.3`         | Fallback PHP version for Laravel projects. Auto-detected from `composer.json#require.php` when present.          |
+| `php-version` | `8.4` | Fallback PHP version for Laravel projects, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
 | `build-script`      | `build`       | npm script that runs the production build.                                                                       |
 | `type-check-script` | `types:check` | npm script that runs the TypeScript type check. Pass an empty string to skip it.                                 |
 
@@ -371,7 +393,7 @@ on:
 
 jobs:
   pest-browser:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@v2
     with:
       database: "mariadb"
 ```
@@ -391,7 +413,7 @@ Run other browsers locally with `vendor/bin/pest tests/Browser --browser firefox
 | Input               | Default        | Description                                                                                                      |
 | ------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`            | Directory to test (contains `composer.json` / `package.json`).                                                   |
-| `php-version`       | `8.4`          | Fallback PHP version. Auto-detected from `composer.json#require.php` when present.                               |
+| `php-version` | `8.4` | Fallback PHP version, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
 | `node-version`      | `22`           | Fallback Node version. Auto-detected from `.nvmrc` / `.node-version` / `package.json#engines.node` when present. |
 | `database`          | `none`         | Set to `mariadb` to start a MariaDB service with a `testing` database.                                           |
 | `suite-path`        | `tests/Browser`| Path of the browser test suite passed to Pest.                                                                   |
@@ -414,7 +436,7 @@ permissions:
 
 jobs:
   github-release:
-    uses: Scrapkit/ci-pipeline/.github/workflows/github-release.yml@v1
+    uses: Scrapkit/ci-pipeline/.github/workflows/github-release.yml@v2
 ```
 
 The project just needs a `CHANGELOG.md` with a section for the tag. The workflow

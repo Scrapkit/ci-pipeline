@@ -10,7 +10,7 @@ name: Vite Build
 # artisan (e.g. Wayfinder's `wayfinder:generate`) can run during the build.
 #
 # Call it from a consumer repo with:
-#   uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@v1
+#   uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@v2
 on:
   workflow_call:
     inputs:
@@ -25,10 +25,10 @@ on:
         required: false
         default: "22"
       php-version:
-        description: Fallback PHP version for Laravel projects (used only if the project declares none).
+        description: Fallback PHP version for Laravel projects, used only if the project declares none (never below the 8.3 floor).
         type: string
         required: false
-        default: "8.3"
+        default: "8.4"
       build-script:
         description: npm script that runs the production build.
         type: string
@@ -64,22 +64,31 @@ jobs:
             echo "detected=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # The PHP resolution lives in an action of this repo, checked out at the
+      # very commit this workflow runs from (docs/adr/0001).
+      - name: Checkout ci-pipeline
+        if: steps.laravel.outputs.detected == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-pipeline
+          sparse-checkout: .github/actions/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Resolve PHP version
         if: steps.laravel.outputs.detected == 'true'
         id: php
-        shell: bash
-        working-directory: ${{ inputs.working-directory }}
-        env:
-          FALLBACK: ${{ inputs.php-version }}
-        run: |
-          set -euo pipefail
-          # Adapt to the project: prefer its declared PHP version, else fall back.
-          VERSION=""
-          if [ -f composer.json ]; then
-            CONSTRAINT=$(jq -r '.require.php // empty' composer.json)
-            VERSION=$(grep -oE '[0-9]+\.[0-9]+' <<< "$CONSTRAINT" | head -n1 || true)
-          fi
-          echo "version=${VERSION:-$FALLBACK}" >> "$GITHUB_OUTPUT"
+        uses: ./.ci-pipeline/.github/actions/resolve-php
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          fallback: ${{ inputs.php-version }}
+
+      # Gone before any tool scans the workspace (Tailwind reads every file).
+      - name: Remove ci-pipeline checkout
+        if: steps.laravel.outputs.detected == 'true'
+        run: rm -rf .ci-pipeline
 
       - name: Setup PHP
         if: steps.laravel.outputs.detected == 'true'

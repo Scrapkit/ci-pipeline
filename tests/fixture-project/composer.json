@@ -1,0 +1,16 @@
+{
+    "name": "scrapkit/ci-pipeline-fixture",
+    "description": "Minimal consumer project the self-test runs the reusable workflows against.",
+    "type": "project",
+    "require": {
+        "php": "^8.2"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Fixture\\": "src/"
+        }
+    }
+}
