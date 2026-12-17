@@ -18,8 +18,8 @@ permissions:
   contents: read
 
 jobs:
-  resolve-php:
-    name: Resolve PHP version
+  setup-php-project:
+    name: PHP project setup
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -29,30 +29,33 @@ jobs:
       - name: Run the resolve-php cases
         run: tests/resolve-php/run.sh
 
-      - name: Run the action step tests
+      - name: Run the version step tests
         run: tests/action.sh
 
       - name: Check the workflows use the shared action
         run: tests/workflows.sh
 
-      # The script and the step are covered above; this checks action.yml
-      # wires them up (inputs, working directory, output).
-      - name: Resolve through the action
+      # The script and the version step are covered above; this runs the whole
+      # module through its interface: the fixture project declares ^8.2, so it
+      # is raised to the 8.3 floor and its Composer dependencies installed.
+      - name: Set up the fixture project through the action
         id: php
-        uses: ./.github/actions/resolve-php
+        uses: ./.github/actions/setup-php-project
         with:
-          working-directory: tests/resolve-php/caret-below-floor
+          working-directory: tests/fixture-project
           fallback: "8.4"
 
-      - name: Assert the action output
+      - name: Assert the PHP project setup
         env:
           VERSION: ${{ steps.php.outputs.version }}
         run: |
           echo "resolved: $VERSION"
           test "$VERSION" = "8.3"
+          php -r 'exit(PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION === "8.3" ? 0 : 1);'
+          test -x tests/fixture-project/vendor/bin/pint
 
   # End to end: a reusable workflow checks out ci-pipeline at its own commit
-  # (job.workflow_sha) and resolves PHP through the shared action.
+  # (job.workflow_sha) and sets PHP up through the shared action.
   pint-check:
     name: Pint Check on the fixture project
     uses: ./.github/workflows/pint-check.yml

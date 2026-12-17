@@ -5,7 +5,7 @@
 # must print a warning annotation. Cases use 8.4 as the fallback PHP version.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-script="$here/../../.github/actions/resolve-php/resolve-php.sh"
+script="$here/../../.github/actions/setup-php-project/resolve-php.sh"
 err=$(mktemp)
 fail=0
 for case in "$here"/*/; do

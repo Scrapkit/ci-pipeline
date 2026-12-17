@@ -5,6 +5,29 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **One Composer cache key everywhere.** PHPStan, Pest, Pest Browser and Vite
+  Build hashed only `composer.lock`: in a project without one, the key
+  collapsed to its restore prefix and froze a stale cache, the bug Pint Check
+  and Rector Check had already fixed. Every workflow now hashes `composer.json`
+  too and keeps one cache per PHP version, which PHPStan, Pint Check and
+  Rector Check did not. The first run after upgrading starts with an empty
+  Composer cache.
+
+### Changed
+
+- `.github/actions/resolve-php` becomes `.github/actions/setup-php-project`:
+  besides picking the PHP version it installs PHP and the Composer
+  dependencies, so the six PHP workflows share one setup instead of six
+  copies. It is internal: no workflow input changes.
+- Pint Check and Rector Check install with `--no-progress`, like the other
+  workflows.
+- The Composer cache is saved right after `composer install`, not at the end
+  of the job, so a run whose tests fail still saves it.
+
 ## [2.0.1] - 2026-12-17
 
 ### Changed

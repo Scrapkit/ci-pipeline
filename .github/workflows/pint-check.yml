@@ -30,7 +30,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      # The PHP resolution lives in an action of this repo, checked out at the
+      # PHP project setup lives in an action of this repo, checked out at the
       # very commit this workflow runs from (docs/adr/0001).
       - name: Checkout ci-pipeline
         uses: actions/checkout@v5
@@ -42,43 +42,18 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
-      - name: Resolve PHP version
-        id: php
-        uses: ./.ci-pipeline/.github/actions/resolve-php
+      - name: Set up PHP project
+        uses: ./.ci-pipeline/.github/actions/setup-php-project
         with:
           working-directory: ${{ inputs.working-directory }}
           fallback: ${{ inputs.php-version }}
+          # pint only needs vendor binaries + autoload; consumer post-install hooks
+          # (e.g. artisan package:discover) may need a booted app.
+          composer-scripts: false
 
       # Gone before any tool scans the workspace (Tailwind reads every file).
       - name: Remove ci-pipeline checkout
         run: rm -rf .ci-pipeline
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ steps.php.outputs.version }}
-          coverage: none
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        shell: bash
-        working-directory: ${{ inputs.working-directory }}
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Composer packages
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          # composer.json is included so the key never collapses to the bare
-          # restore-key (and freezes a stale cache) when composer.lock is absent.
-          key: ${{ runner.os }}-composer-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory), format('{0}/composer.json', inputs.working-directory)) }}
-          restore-keys: ${{ runner.os }}-composer-
-
-      - name: Install dependencies
-        working-directory: ${{ inputs.working-directory }}
-        # --no-scripts: pint only needs vendor binaries + autoload; consumer
-        # post-install hooks (e.g. artisan package:discover) may need a booted app.
-        run: composer install --no-interaction --prefer-dist --no-scripts
 
       - name: Run Pint Check
         working-directory: ${{ inputs.working-directory }}

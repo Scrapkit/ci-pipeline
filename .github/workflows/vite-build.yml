@@ -64,7 +64,7 @@ jobs:
             echo "detected=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # The PHP resolution lives in an action of this repo, checked out at the
+      # PHP project setup lives in an action of this repo, checked out at the
       # very commit this workflow runs from (docs/adr/0001).
       - name: Checkout ci-pipeline
         if: steps.laravel.outputs.detected == 'true'
@@ -77,10 +77,9 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
-      - name: Resolve PHP version
+      - name: Set up PHP project
         if: steps.laravel.outputs.detected == 'true'
-        id: php
-        uses: ./.ci-pipeline/.github/actions/resolve-php
+        uses: ./.ci-pipeline/.github/actions/setup-php-project
         with:
           working-directory: ${{ inputs.working-directory }}
           fallback: ${{ inputs.php-version }}
@@ -89,34 +88,6 @@ jobs:
       - name: Remove ci-pipeline checkout
         if: steps.laravel.outputs.detected == 'true'
         run: rm -rf .ci-pipeline
-
-      - name: Setup PHP
-        if: steps.laravel.outputs.detected == 'true'
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ steps.php.outputs.version }}
-          coverage: none
-
-      - name: Get Composer cache directory
-        if: steps.laravel.outputs.detected == 'true'
-        id: composer-cache
-        shell: bash
-        working-directory: ${{ inputs.working-directory }}
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Composer packages
-        if: steps.laravel.outputs.detected == 'true'
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ runner.os }}-${{ steps.php.outputs.version }}-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory)) }}
-          restore-keys: |
-            composer-${{ runner.os }}-${{ steps.php.outputs.version }}-
-
-      - name: Install Composer dependencies
-        if: steps.laravel.outputs.detected == 'true'
-        working-directory: ${{ inputs.working-directory }}
-        run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Prepare Laravel environment
         if: steps.laravel.outputs.detected == 'true'

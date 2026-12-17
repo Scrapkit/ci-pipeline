@@ -1,0 +1,86 @@
+name: Set up PHP project
+description: >-
+  PHP project setup for a consumer project: installs PHP at the consumer
+  project's declared PHP version (else the fallback, never below the PHP floor),
+  then its Composer dependencies, through a cache. Internal to
+  Scrapkit/ci-pipeline: the workflows check it out at their own commit (see
+  docs/adr/0001-shared-action-checked-out-at-workflow-sha.md).
+
+inputs:
+  working-directory:
+    description: Directory of the consumer project (contains composer.json).
+    required: false
+    default: "."
+  fallback:
+    description: Fallback PHP version, used when the project declares none.
+    required: true
+  composer-scripts:
+    description: >-
+      "false" installs with --no-scripts, for tools that only need vendor
+      binaries and the autoloader: consumer hooks such as artisan
+      package:discover may need an app that boots.
+    required: false
+    default: "true"
+
+outputs:
+  version:
+    description: PHP version as major.minor, e.g. 8.4.
+    value: ${{ steps.resolve.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - id: resolve
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        FALLBACK: ${{ inputs.fallback }}
+      run: bash "$GITHUB_ACTION_PATH/action.sh"
+
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: ${{ steps.resolve.outputs.version }}
+        coverage: none
+
+    - id: composer-cache
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+    # One cache per PHP version, so a project moving to a new branch does not
+    # restore packages resolved for the old one. composer.json is hashed too:
+    # without a composer.lock the key would collapse to the bare restore key
+    # and freeze a stale cache.
+    #
+    # Restore and save are separate steps, not actions/cache: its post step
+    # runs at the end of the job, from this action's directory, which the
+    # workflow has removed by then (docs/adr/0001). No step here may have a
+    # post step.
+    - id: cache
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ steps.composer-cache.outputs.dir }}
+        key: composer-${{ runner.os }}-php${{ steps.resolve.outputs.version }}-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory), format('{0}/composer.json', inputs.working-directory)) }}
+        restore-keys: composer-${{ runner.os }}-php${{ steps.resolve.outputs.version }}-
+
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        COMPOSER_SCRIPTS: ${{ inputs.composer-scripts }}
+      run: |
+        set -euo pipefail
+        flags=(--no-interaction --prefer-dist --no-progress)
+        case "$COMPOSER_SCRIPTS" in
+          true) ;;
+          false) flags+=(--no-scripts) ;;
+          *) echo "::error::composer-scripts must be \"true\" or \"false\", got \"$COMPOSER_SCRIPTS\""; exit 1 ;;
+        esac
+        composer install "${flags[@]}"
+
+    # Saved as soon as the packages are in, so a run whose tests fail still
+    # leaves the cache for the next one.
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ steps.composer-cache.outputs.dir }}
+        key: ${{ steps.cache.outputs.cache-primary-key }}

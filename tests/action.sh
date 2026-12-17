@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Tests the resolve-php action's step (action.sh) on top of the script cases in
-# resolve-php/: the step must write `version` to GITHUB_OUTPUT, replay the
-# floor warning, and fail, writing nothing, when the script fails. The step's
+# Tests the version step (action.sh) of the setup-php-project action, on top of
+# the script cases in resolve-php/: the step must write `version` to
+# GITHUB_OUTPUT, replay the floor warning, and fail, writing nothing, when the
+# script fails. The step's
 # own output is captured, never printed, so its ::warning:: lines don't turn
 # into annotations on this repository's runs.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-step="$here/../.github/actions/resolve-php/action.sh"
+step="$here/../.github/actions/setup-php-project/action.sh"
 fail=0
 
 # run_step <case>: sets $status, $output (GITHUB_OUTPUT content) and $log.
