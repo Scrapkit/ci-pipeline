@@ -3,9 +3,9 @@
 # through the shared action, passing that input as the fallback, empty by
 # default so the action's own fallback PHP version applies, and never
 # install PHP or Composer packages itself. The workflows that boot the Laravel
-# app (pest, pest-browser, vite-build) ask the action for the Laravel
-# environment; the others, checks among them, never do. No workflow creates the
-# .env itself.
+# app (_pest, behind pest and pest-browser, and vite-build) ask the action for
+# the Laravel environment; the others, checks among them, never do. No workflow
+# creates the .env itself.
 #
 # Every workflow that runs on Node (it has a node-version input) must set Node
 # up through the shared action, passing that input as the fallback, empty by
@@ -19,6 +19,11 @@
 # must describe it with the shared action, in the database job below, build
 # its one service from that job's outputs, word for word, and pass the DB_*
 # variables only through the connection output.
+#
+# The Pest wrappers (pest.yml, pest-browser.yml) are the public interface of
+# the internal _pest.yml: one job that calls it, passing every input of theirs
+# through as it is and saying whether the suite is a browser one. The checks
+# above apply to _pest.yml, not to them.
 #
 # Every workflow that uses the shared actions checks ci-pipeline out at its
 # own commit and moves it out of the workspace with the two steps below, word
@@ -109,8 +114,13 @@ report() { # report <workflow>
   fi
 }
 
+# The Pest wrappers: they set nothing up themselves, _pest.yml does.
+wrappers="pest.yml pest-browser.yml"
+is_wrapper() { [[ " $wrappers " == *" $1 "* ]]; }
+
 checked=0
 for wf in $(grep -l '^      php-version:' *.yml); do
+  is_wrapper "$wf" && continue
   checked=$((checked + 1))
   problems=()
   grep -qF "uses: $actions/setup-php-project" "$wf" || problems+=("does not use the setup-php-project action")
@@ -118,7 +128,7 @@ for wf in $(grep -l '^      php-version:' *.yml); do
   grep -q 'composer install' "$wf" && problems+=("installs Composer packages itself")
   grep -qE 'key:generate|\.env\.example' "$wf" && problems+=("creates the Laravel .env itself")
   case "$wf" in
-    pest.yml | pest-browser.yml | vite-build.yml)
+    _pest.yml | vite-build.yml)
       grep -qx '          laravel-env: "true"' "$wf" || problems+=("does not ask for the Laravel environment") ;;
     *)
       grep -q 'laravel-env:' "$wf" && problems+=("asks for the Laravel environment") ;;
@@ -136,6 +146,7 @@ fi
 
 checked=0
 for wf in $(grep -l '^      node-version:' *.yml); do
+  is_wrapper "$wf" && continue
   checked=$((checked + 1))
   problems=()
   [ "$(grep -cF "uses: $actions/setup-node-project" "$wf")" -eq 1 ] || problems+=("does not set Node up through the setup-node-project action exactly once")
@@ -154,6 +165,7 @@ fi
 
 checked=0
 for wf in $(grep -lx '      database-version:' *.yml); do
+  is_wrapper "$wf" && continue
   checked=$((checked + 1))
   problems=()
   [[ "$(cat "$wf")" == *"$database_job"* ]] || problems+=("database job differs from the shared one")
@@ -164,10 +176,30 @@ for wf in $(grep -lx '      database-version:' *.yml); do
   grep -A4 '^      database:' "$wf" | grep -q 'type: string' || problems+=("has no database input")
   report "db   $wf"
 done
-if [ "$checked" -lt 3 ]; then
-  echo "FAIL fewer than three workflows have a database-version input"
+if [ "$checked" -lt 2 ]; then
+  echo "FAIL fewer than two workflows have a database-version input"
   fail=1
 fi
+
+for wf in $wrappers; do
+  problems=()
+  [ "$(grep -cx '    uses: ./.github/workflows/_pest.yml' "$wf")" -eq 1 ] || problems+=("does not call _pest.yml exactly once")
+  [ "$(sed -n '/^jobs:$/,$p' "$wf" | grep -cE '^  [a-z][a-z-]*:$')" -eq 1 ] || problems+=("has more than the one job")
+  grep -q '^    steps:' "$wf" && problems+=("runs steps itself")
+  grep -qxE '      browser: (true|false)' "$wf" || problems+=("does not say whether the suite is a browser one")
+  for input in $(sed -n '/^    inputs:$/,/^jobs:$/p' "$wf" | sed -n 's/^      \([a-z][a-z-]*\):$/\1/p'); do
+    grep -qxF "      $input: \${{ inputs.$input }}" "$wf" || problems+=("does not pass $input through")
+  done
+  for input in php-version node-version; do
+    grep -q "^      $input:\$" "$wf" || continue
+    grep -A4 "^      $input:\$" "$wf" | grep -qx '        default: ""' || problems+=("$input default is not empty")
+  done
+  report "pest $wf"
+done
+# Every workflow that calls _pest.yml is a wrapper checked above.
+for wf in $(grep -l '_pest\.yml' *.yml); do
+  [ "$wf" = _pest.yml ] || is_wrapper "$wf" || { echo "FAIL $wf calls the internal _pest.yml"; fail=1; }
+done
 
 problems=()
 wf=github-release.yml

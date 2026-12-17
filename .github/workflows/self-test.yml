@@ -189,3 +189,13 @@ jobs:
     uses: ./.github/workflows/prettier-check.yml
     with:
       working-directory: tests/fixture-node-project
+
+  # End to end through the Pest wrapper and the internal _pest.yml it calls:
+  # the database job, the service built from its outputs, PHP project setup
+  # and the DB_* variables, which the fixture's one test connects with.
+  pest:
+    name: Pest on the Pest fixture project
+    uses: ./.github/workflows/pest.yml
+    with:
+      working-directory: tests/fixture-pest-project
+      database: mariadb

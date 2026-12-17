@@ -5,6 +5,22 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Pest and Pest Browser share their jobs.** Both workflows now call the
+  internal `.github/workflows/_pest.yml`, which holds the test database job and
+  the test job once; the browser-only steps (Node, asset build, Chromium) run
+  only for Pest Browser. Inputs, steps and results are the same as before.
+- **Their check names have one more level.** A Pest run now shows up as
+  `<your job> / Pest / Run Pest Tests` (was `<your job> / Run Pest Tests`), and
+  Pest Browser as `<your job> / Pest Browser / Run Pest Browser Tests`; the same
+  goes for "Resolve test database". If a branch protection rule or ruleset
+  requires these checks, update it to the new names, or pull requests will wait
+  for checks that never report. Don't call `_pest.yml` directly: it is not part
+  of the public interface.
+
 ## [2.2.3] - 2026-12-17
 
 ### Changed

@@ -34,6 +34,13 @@ database (image, ports, health check, the service's environment, the `DB_*`
 variables): each workflow runs it, checked out the same way, in a job of its own,
 and the test job builds its one service from that job's outputs.
 
+Since 2.3.0 Pest and Pest Browser keep those two jobs once, in the internal
+`_pest.yml`, which both call as `./.github/workflows/_pest.yml`. In a called
+workflow, a local `uses:` resolves at that workflow's own commit, not the
+consumer's, and `job.workflow_sha` in the nested jobs is `_pest.yml`'s commit
+in `ci-pipeline` (checked with a spike before the change), so the checkout above
+works there unchanged.
+
 ## Considered Options
 
 - **Reference the action at the moving major tag (`@v2`).** Simplest, but a workflow
