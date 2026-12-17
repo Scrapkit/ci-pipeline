@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   copies. It is internal: no workflow input changes.
 - Pint Check and Rector Check install with `--no-progress`, like the other
   workflows.
+- The Composer cache is saved right after `composer install`, not at the end
+  of the job, so a run whose tests fail still saves it.
 
 ## [2.0.1] - 2026-12-17
 

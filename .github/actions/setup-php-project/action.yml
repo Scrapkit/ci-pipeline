@@ -51,7 +51,13 @@ runs:
     # restore packages resolved for the old one. composer.json is hashed too:
     # without a composer.lock the key would collapse to the bare restore key
     # and freeze a stale cache.
-    - uses: actions/cache@v5
+    #
+    # Restore and save are separate steps, not actions/cache: its post step
+    # runs at the end of the job, from this action's directory, which the
+    # workflow has removed by then (docs/adr/0001). No step here may have a
+    # post step.
+    - id: cache
+      uses: actions/cache/restore@v5
       with:
         path: ${{ steps.composer-cache.outputs.dir }}
         key: composer-${{ runner.os }}-php${{ steps.resolve.outputs.version }}-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory), format('{0}/composer.json', inputs.working-directory)) }}
@@ -70,3 +76,11 @@ runs:
           *) echo "::error::composer-scripts must be \"true\" or \"false\", got \"$COMPOSER_SCRIPTS\""; exit 1 ;;
         esac
         composer install "${flags[@]}"
+
+    # Saved as soon as the packages are in, so a run whose tests fail still
+    # leaves the cache for the next one.
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ steps.composer-cache.outputs.dir }}
+        key: ${{ steps.cache.outputs.cache-primary-key }}

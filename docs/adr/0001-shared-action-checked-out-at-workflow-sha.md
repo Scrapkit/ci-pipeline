@@ -33,5 +33,9 @@ pinned workflow (say `@v2.0.0`) with whatever the moving `v2` tag points to that
   writes there), so it is removed right after PHP project setup. Left in place,
   tools that scan the whole workspace would read it: Tailwind v4 would build classes
   from its files during Vite Build and Pest Browser.
+- The action cannot use an action with a post step (such as `actions/cache`):
+  the runner runs post steps at the end of the job from the action's directory,
+  which is gone by then, and the job fails. It restores and saves the Composer
+  cache as two separate steps instead.
 - `tests/workflows.sh`, run by `self-test.yml`, fails if a workflow that sets up PHP
   stops using the action this way.
