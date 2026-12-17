@@ -5,6 +5,15 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **The PHP floor is written out in one place.** The `php-version` input
+  descriptions, the README's input tables and the examples now say "never below
+  the PHP floor" and point to the README's PHP version section, the only place
+  that gives its value (8.3). Behaviour is unchanged.
+
 ## [2.4.0] - 2026-12-17
 
 ### Changed

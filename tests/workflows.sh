@@ -30,6 +30,10 @@
 # suite is a browser one. The PHP, Node and database checks above apply to the
 # internal workflows, not to the wrappers.
 #
+# The PHP floor is written out only in resolve-php.sh (FLOOR) and the README's
+# "PHP version" section: workflows (self-tests aside), examples and the rest of
+# the README refer to it as "the PHP floor".
+#
 # Every workflow that uses the shared actions checks ci-pipeline out at its
 # own commit and moves it out of the workspace with the two steps below, word
 # for word, and uses the actions from there (docs/adr/0001).
@@ -242,5 +246,30 @@ wf=release.yml
 [ "$(grep -cE 'uses: .*github-release\.yml' "$wf")" -eq "$(grep -cx '    uses: ./.github/workflows/github-release.yml' "$wf")" ] || problems+=("calls github-release.yml other than locally")
 grep -qx '    uses: ./.github/workflows/github-release.yml' "$wf" || problems+=("does not call the local github-release.yml")
 report "self $wf"
+
+# The PHP floor, written out in one place. Lines are joined and comment
+# markers dropped, so a phrase wrapped over two comment lines still matches.
+floor=$(sed -n 's/^FLOOR="\(.*\)"$/\1/p' ../actions/setup-php-project/resolve-php.sh)
+if [ -z "$floor" ]; then
+  echo "FAIL no FLOOR in resolve-php.sh"
+  fail=1
+else
+  floor_re="(below|under) (the )?\**${floor//./\\.}\**|${floor//./\\.} floor"
+  floor_text() { tr '\n' ' ' | sed -E 's/[[:space:]]+#?[[:space:]]*/ /g'; }
+  # in_section <0|1>: the README's "PHP version" section (1) or the rest (0).
+  in_section() { awk -v want="$1" '/^## /{s=($0=="## PHP version")} s==want' ../../README.md; }
+  floor_fail=0
+  for f in $(ls *.yml | grep -v '^self-test') ../../examples/*.yml; do
+    floor_text <"$f" | grep -qE "$floor_re" && { echo "FAIL ${f#../../} writes the PHP floor ($floor) out"; floor_fail=1; }
+  done
+  in_section 0 | floor_text | grep -qE "$floor_re" && { echo "FAIL README.md writes the PHP floor ($floor) out of its PHP version section"; floor_fail=1; }
+  # Guards the pattern: the README's own section must still match it.
+  in_section 1 | floor_text | grep -qE "$floor_re" || { echo "FAIL the README's PHP version section does not state the floor ($floor)"; floor_fail=1; }
+  if [ "$floor_fail" -eq 0 ]; then
+    echo "ok   floor $floor written out only in resolve-php.sh and the README's PHP version section"
+  else
+    fail=1
+  fi
+fi
 
 exit "$fail"
