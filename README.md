@@ -40,8 +40,9 @@ Browser, Vite Build for Laravel projects) picks the version the same way:
 
 A project that has to stay on an older PHP stays on `@v1`. The logic lives in
 [`.github/actions/setup-php-project`](.github/actions/setup-php-project), which also
-installs PHP and the Composer dependencies, and which the workflows check out at
-their own commit — see
+installs PHP and the Composer dependencies (and, for the workflows that boot a
+Laravel app — Pest, Pest Browser, Vite Build — creates the `.env`), and which the
+workflows check out at their own commit — see
 [ADR 0001](docs/adr/0001-shared-action-checked-out-at-workflow-sha.md).
 
 ## Node version
@@ -157,9 +158,9 @@ jobs:
 The project just needs its own Pest setup — `pestphp/pest` in `require-dev`,
 plus its `tests/Pest.php` / `phpunit.xml`. The workflow runs `composer install`
 and `vendor/bin/pest --parallel` for you. For Laravel projects (an `artisan`
-file is present) it also creates a `.env` from `.env.example` and runs
-`php artisan key:generate`, so the suite has an `APP_KEY` without committing
-one.
+file is present) without a `.env` it also creates one from `.env.example` and
+runs `php artisan key:generate`, so the suite has an `APP_KEY` without committing
+one. A Laravel project with neither file gets a warning annotation instead.
 
 If the suite needs a real database, pass `database` (`mariadb`, `mysql` or
 `postgres`): the job starts that service with a `testing` database — matching
@@ -394,10 +395,11 @@ The project just needs its own Vite setup — `vite` in `devDependencies`, plus 
 deploy time.
 
 If the project is a Laravel app (an `artisan` file is present), PHP and Composer
-dependencies are installed first — and a `.env` is created from `.env.example` —
-so Vite plugins that shell out to artisan (e.g. Wayfinder's
-`wayfinder:generate`) work during the build. The type check runs *after* the
-build so such generated code already exists.
+dependencies are installed first — and a `.env` with a generated `APP_KEY` is
+created from `.env.example` when the project has none — so Vite plugins that
+shell out to artisan (e.g. Wayfinder's `wayfinder:generate`) work during the
+build. The type check runs *after* the build so such generated code already
+exists.
 
 ### Inputs
 
@@ -441,9 +443,10 @@ jobs:
 The project just needs its own Pest v4 browser setup —
 `pestphp/pest-plugin-browser` in `require-dev`, `playwright` in
 `devDependencies`, and tests in `tests/Browser`. The workflow installs Composer
-and npm deps, creates a `.env` with a generated `APP_KEY`, builds the Vite
-assets (real JS — browser tests must not mock Vite), installs Chromium via
-Playwright and runs `vendor/bin/pest tests/Browser --parallel`.
+and npm deps, creates a `.env` with a generated `APP_KEY` (from `.env.example`,
+when the project has no `.env`), builds the Vite assets (real JS — browser tests
+must not mock Vite), installs Chromium via Playwright and runs
+`vendor/bin/pest tests/Browser --parallel`.
 
 Chromium is the only browser installed (Pest's default; keeps the job fast).
 Run other browsers locally with `vendor/bin/pest tests/Browser --browser firefox`.

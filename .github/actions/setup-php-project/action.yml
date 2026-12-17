@@ -2,7 +2,8 @@ name: Set up PHP project
 description: >-
   PHP project setup for a consumer project: installs PHP at the consumer
   project's declared PHP version (else the fallback, never below the PHP floor),
-  then its Composer dependencies, through a cache. Internal to
+  then its Composer dependencies, through a cache, and, when asked, the Laravel
+  environment. Internal to
   Scrapkit/ci-pipeline: the workflows check it out at their own commit (see
   docs/adr/0001-shared-action-checked-out-at-workflow-sha.md).
 
@@ -21,6 +22,13 @@ inputs:
       package:discover may need an app that boots.
     required: false
     default: "true"
+  laravel-env:
+    description: >-
+      "true" gives a Laravel app (an artisan file) without a .env one copied
+      from .env.example, with a generated APP_KEY, for tools that boot the app.
+      Off by default: a check never writes to the project.
+    required: false
+    default: "false"
 
 outputs:
   version:
@@ -84,3 +92,16 @@ runs:
       with:
         path: ${{ steps.composer-cache.outputs.dir }}
         key: ${{ steps.cache.outputs.cache-primary-key }}
+
+    # Last: artisan needs vendor/ to boot.
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        LARAVEL_ENV: ${{ inputs.laravel-env }}
+      run: |
+        set -euo pipefail
+        case "$LARAVEL_ENV" in
+          true) bash "$GITHUB_ACTION_PATH/laravel-env.sh" ;;
+          false) ;;
+          *) echo "::error::laravel-env must be \"true\" or \"false\", got \"$LARAVEL_ENV\""; exit 1 ;;
+        esac

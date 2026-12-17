@@ -34,8 +34,15 @@ _Avoid_: default PHP
 
 **PHP project setup**:
 Getting a consumer project ready to run a PHP tool: PHP at the version it resolves to,
-with the project's Composer dependencies installed.
+with the project's Composer dependencies installed and, for a tool that boots the app,
+its Laravel environment.
 _Avoid_: PHP install, environment setup
+
+**Laravel environment**:
+The `.env` with a generated `APP_KEY` that a consumer project that is a Laravel app
+(it has `artisan`) gets from its `.env.example` when it has no `.env`, so the app
+boots on the runner.
+_Avoid_: env file setup, dotenv
 
 ## Node version
 
