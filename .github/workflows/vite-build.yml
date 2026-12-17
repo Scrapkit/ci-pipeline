@@ -83,6 +83,7 @@ jobs:
         with:
           working-directory: ${{ inputs.working-directory }}
           fallback: ${{ inputs.php-version }}
+          laravel-env: "true"
 
       - name: Resolve Node version
         id: node
@@ -94,17 +95,6 @@ jobs:
       # Gone before any tool scans the workspace (Tailwind reads every file).
       - name: Remove ci-pipeline checkout
         run: rm -rf .ci-pipeline
-
-      - name: Prepare Laravel environment
-        if: steps.laravel.outputs.detected == 'true'
-        working-directory: ${{ inputs.working-directory }}
-        run: |
-          set -euo pipefail
-          # Give artisan a bootable environment for build-time commands.
-          if [ ! -f .env ] && [ -f .env.example ]; then
-            cp .env.example .env
-            php artisan key:generate --force
-          fi
 
       - name: Setup Node.js
         uses: actions/setup-node@v6

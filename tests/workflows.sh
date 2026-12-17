@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Every workflow that runs on PHP (it has a php-version input) must set PHP up
 # through the shared action, with the same fallback PHP version, and never
-# install PHP or Composer packages itself.
+# install PHP or Composer packages itself. The workflows that boot the Laravel
+# app (pest, pest-browser, vite-build) ask the action for the Laravel
+# environment; the others, checks among them, never do. No workflow creates the
+# .env itself.
 #
 # Every workflow that runs on Node (it has a node-version input) must resolve
 # its Node version through the shared action, with the same fallback Node
@@ -99,6 +102,13 @@ for wf in $(grep -l '^      php-version:' *.yml); do
   grep -q 'uses: ./.ci-pipeline/.github/actions/setup-php-project' "$wf" || problems+=("does not use the setup-php-project action")
   grep -q 'shivammathur/setup-php' "$wf" && problems+=("sets up PHP itself")
   grep -q 'composer install' "$wf" && problems+=("installs Composer packages itself")
+  grep -qE 'key:generate|\.env\.example' "$wf" && problems+=("creates the Laravel .env itself")
+  case "$wf" in
+    pest.yml | pest-browser.yml | vite-build.yml)
+      grep -qx '          laravel-env: "true"' "$wf" || problems+=("does not ask for the Laravel environment") ;;
+    *)
+      grep -q 'laravel-env:' "$wf" && problems+=("asks for the Laravel environment") ;;
+  esac
   checkout_problems "$wf"
   grep -A4 '^      php-version:' "$wf" | grep -q 'default: "8.4"' || problems+=("php-version default is not 8.4")
   report "php  $wf"

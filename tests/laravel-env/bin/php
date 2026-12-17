@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Stands in for PHP running a Laravel app's artisan: accepts only
+# `php artisan key:generate --force` and sets APP_KEY in .env the way Laravel
+# does, replacing the APP_KEY line. Fails, as an app that does not boot, when
+# FAKE_ARTISAN_FAILS is set.
+set -euo pipefail
+if [ "$*" != "artisan key:generate --force" ]; then
+  echo "fake php: unexpected arguments: $*" >&2
+  exit 2
+fi
+if [ -n "${FAKE_ARTISAN_FAILS:-}" ]; then
+  echo "In EncryptionServiceProvider.php: the app does not boot" >&2
+  exit 1
+fi
+awk '/^APP_KEY=/ { print "APP_KEY=base64:generated"; next } { print }' .env > .env.tmp
+mv .env.tmp .env
