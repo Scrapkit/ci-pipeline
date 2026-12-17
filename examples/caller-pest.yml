@@ -26,7 +26,9 @@ jobs:
       # never goes below the 8.3 floor; php-version below is only the
       # fallback.
       php-version: "8.4"
-      # Set database to "mariadb" if the suite needs a real database: it starts
-      # a MariaDB service with a `testing` database (root, no password) and
-      # points the DB_* env vars at it.
+      # Set database to "mariadb", "mysql" or "postgres" if the suite needs a
+      # real database: it starts that service with a `testing` database (no
+      # password) and points the DB_* env vars at it. database-version picks
+      # the image tag; leave it out for the engine's default.
       # database: "mariadb"
+      # database-version: "11.4"

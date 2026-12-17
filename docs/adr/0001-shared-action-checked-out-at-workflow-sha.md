@@ -18,6 +18,13 @@ The GitHub Release workflow took its release notes from the changelog with inlin
 awk, untested. That extraction lives in `.github/actions/changelog-notes`, checked
 out the same way, with its cases in `tests/changelog-notes`.
 
+Pest and Pest Browser each carried the same database service and a second copy of
+the test step with the `DB_*` variables. A job's `services:` can't come from a
+composite action, so `.github/actions/test-database` only describes the test
+database (image, ports, health check, the service's environment, the `DB_*`
+variables): each workflow runs it, checked out the same way, in a job of its own,
+and the test job builds its one service from that job's outputs.
+
 ## Considered Options
 
 - **Reference the action at the moving major tag (`@v2`).** Simplest, but a workflow
@@ -54,6 +61,12 @@ out the same way, with its cases in `tests/changelog-notes`.
 - The GitHub Release workflow checks `ci-pipeline` out after the consumer project's
   code, which would otherwise wipe it, and runs with no default working directory, so
   that removing `.ci-pipeline` happens at the workspace root.
+- The test database costs Pest and Pest Browser a job of its own, a few seconds
+  long, even with no database (it also checks the inputs); for private consumer
+  projects GitHub bills it as a minute. The service's port list goes through
+  `fromJSON`, because GitHub rejects an empty port entry even for a service it
+  skips.
 - `tests/workflows.sh`, run by `self-test.yml`, fails if a workflow that sets up PHP
-  or Node, or the GitHub Release workflow, stops using its action this way, or if a
-  Node workflow's setup-node step differs from the shared one.
+  or Node, or the GitHub Release workflow, stops using its action this way, if a
+  Node workflow's setup-node step differs from the shared one, or if a test
+  database workflow's database job or service differs from the shared ones.

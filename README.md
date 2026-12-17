@@ -161,11 +161,31 @@ file is present) it also creates a `.env` from `.env.example` and runs
 `php artisan key:generate`, so the suite has an `APP_KEY` without committing
 one.
 
-If the suite needs a real database, pass `database: "mariadb"`: the job starts a
-MariaDB service with a `testing` database (root, no password) — matching Sail's
-testing-database convention — and points the `DB_*` env vars at it. Keep in mind
-that real environment variables always win over non-forced `<env>` entries in
-`phpunit.xml`.
+If the suite needs a real database, pass `database` (`mariadb`, `mysql` or
+`postgres`): the job starts that service with a `testing` database — matching
+Sail's testing-database convention — and points the `DB_*` env vars at it. See
+[Test database](#test-database). Keep in mind that real environment variables
+always win over non-forced `<env>` entries in `phpunit.xml`.
+
+#### Test database
+
+| `database` | Image (default tag)   | `DB_CONNECTION` | Port   | User       |
+| ---------- | --------------------- | --------------- | ------ | ---------- |
+| `mariadb`  | `mariadb` (`11`)      | `mariadb`       | `3306` | `root`     |
+| `mysql`    | `mysql` (`9.7`, LTS)  | `mysql`         | `3306` | `root`     |
+| `postgres` | `postgres` (`18`)     | `pgsql`         | `5432` | `postgres` |
+
+Every engine serves a `testing` database on `127.0.0.1`, with no password. To
+match the version you run in production, pass `database-version` with an image
+tag of the engine (for example `"11.4"`, `"8.4"` or `"17"`); left empty, the
+default tag above is used, and it moves only with a release of these workflows.
+An unknown `database`, or a `database-version` with `database: "none"`, fails
+the job with a clear message.
+
+With `database: "none"` (the default) no service starts and no `DB_*` variable
+is set, so `phpunit.xml` keeps full control. A small job, *Resolve test
+database*, runs first in either case: it describes the service the test job
+starts (a job's services can't come from a shared action).
 
 ### Inputs
 
@@ -173,7 +193,8 @@ that real environment variables always win over non-forced `<env>` entries in
 | ------------------- | ------- | ---------------------------------------------------------------------------------- |
 | `working-directory` | `.`     | Directory to test (contains `composer.json` / `composer.lock`).                    |
 | `php-version` | `8.4` | Fallback PHP version, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
-| `database`          | `none`  | Set to `mariadb` to start a MariaDB service with a `testing` database.             |
+| `database`          | `none`  | `mariadb`, `mysql` or `postgres` to start that service with a `testing` database (see [Test database](#test-database)). |
+| `database-version`  | (empty) | Image tag of the database; empty for the engine's default.                         |
 
 ## Using the Playwright workflow
 
@@ -434,7 +455,8 @@ Run other browsers locally with `vendor/bin/pest tests/Browser --browser firefox
 | `working-directory` | `.`            | Directory to test (contains `composer.json` / `package.json`).                                                   |
 | `php-version` | `8.4` | Fallback PHP version, used when `composer.json` declares none. The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
 | `node-version`      | `26`           | Fallback Node version, used only when the project declares none (see [Node version](#node-version)).             |
-| `database`          | `none`         | Set to `mariadb` to start a MariaDB service with a `testing` database.                                           |
+| `database`          | `none`         | `mariadb`, `mysql` or `postgres` to start that service with a `testing` database (see [Test database](#test-database)). |
+| `database-version`  | (empty)        | Image tag of the database; empty for the engine's default.                                                       |
 | `suite-path`        | `tests/Browser`| Path of the browser test suite passed to Pest.                                                                   |
 
 ## Using the GitHub Release workflow

@@ -35,6 +35,9 @@ jobs:
       - name: Run the changelog-notes cases
         run: tests/changelog-notes/run.sh
 
+      - name: Run the test-database cases
+        run: tests/test-database/run.sh
+
       - name: Run the action step tests
         run: tests/action.sh
 
@@ -126,6 +129,31 @@ jobs:
         run: |
           echo "notes file: $NOTES"
           diff "$NOTES" tests/changelog-notes/link-references/expected
+
+  # The test database of pest.yml and pest-browser.yml, through the same jobs:
+  # one service per engine, at its default version and at a given one, and
+  # none at all.
+  test-database:
+    name: Test database
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: none
+          - database: mariadb
+            expect-version: "11."
+          - database: mysql
+            expect-version: "9.7."
+          - database: postgres
+            expect-version: "18."
+          - database: postgres
+            database-version: "17"
+            expect-version: "17."
+    uses: ./.github/workflows/self-test-database.yml
+    with:
+      database: ${{ matrix.database }}
+      database-version: ${{ matrix.database-version || '' }}
+      expect-version: ${{ matrix.expect-version || '' }}
 
   # End to end: reusable workflows check out ci-pipeline at their own commit
   # (job.workflow_sha), use the shared actions, and remove the checkout before

@@ -32,6 +32,7 @@ jobs:
       # fallbacks.
       php-version: "8.4"
       node-version: "26"
-      # Set database to "mariadb" if the suite needs a real database (Sail's
-      # testing-database convention).
+      # Set database to "mariadb", "mysql" or "postgres" if the suite needs a
+      # real database (Sail's testing-database convention); database-version
+      # picks the image tag, left out for the engine's default.
       database: "mariadb"

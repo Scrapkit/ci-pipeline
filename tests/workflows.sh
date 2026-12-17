@@ -12,7 +12,12 @@
 # The GitHub Release workflow must take its notes from the shared action and
 # never parse the changelog itself.
 #
-# All three actions are checked out at the workflow's own commit.
+# Every workflow that runs a test database (it has a database-version input)
+# must describe it with the shared action, in the database job below, build
+# its one service from that job's outputs, word for word, and pass the DB_*
+# variables only through the connection output.
+#
+# All four actions are checked out at the workflow's own commit.
 set -uo pipefail
 cd "$(dirname "$0")/../.github/workflows"
 fail=0
@@ -25,6 +30,46 @@ setup_node='      - name: Setup Node.js
           node-version-file: ${{ steps.node.outputs.file }}
           cache: npm
           cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json'
+
+# The database job and the test job's service of every test database
+# workflow, word for word.
+database_job='  database:
+    name: Resolve test database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      image: ${{ steps.database.outputs.image }}
+      ports: ${{ steps.database.outputs.ports }}
+      options: ${{ steps.database.outputs.options }}
+      env: ${{ steps.database.outputs.env }}
+      connection: ${{ steps.database.outputs.connection }}
+    steps:
+      - name: Checkout ci-pipeline
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-pipeline
+          sparse-checkout: .github/actions/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Resolve test database
+        id: database
+        uses: ./.ci-pipeline/.github/actions/test-database
+        with:
+          database: ${{ inputs.database }}
+          version: ${{ inputs.database-version }}'
+database_service='    needs: database
+    services:
+      # An empty image (database "none") makes GitHub Actions skip the service.
+      database:
+        image: ${{ needs.database.outputs.image }}
+        env: ${{ fromJSON(needs.database.outputs.env) }}
+        ports: ${{ fromJSON(needs.database.outputs.ports) }}
+        options: ${{ needs.database.outputs.options }}'
 
 checkout_problems() { # checkout_problems <workflow>: appends to problems
   grep -q 'ref: ${{ job.workflow_sha }}' "$1" || problems+=("does not check out ci-pipeline at job.workflow_sha")
@@ -83,6 +128,23 @@ for wf in $(grep -l '^      node-version:' *.yml); do
 done
 if [ "$checked" -eq 0 ]; then
   echo "FAIL no workflow has a node-version input"
+  fail=1
+fi
+
+checked=0
+for wf in $(grep -lx '      database-version:' *.yml); do
+  checked=$((checked + 1))
+  problems=()
+  [[ "$(cat "$wf")" == *"$database_job"* ]] || problems+=("database job differs from the shared one")
+  [[ "$(cat "$wf")" == *"$database_service"* ]] || problems+=("service differs from the shared one")
+  [ "$(grep -c '^    services:' "$wf")" -eq 1 ] || problems+=("does not declare exactly one services block")
+  grep -qE 'image: (mariadb|mysql|postgres)|DB_CONNECTION:' "$wf" && problems+=("sets up a database itself")
+  grep -q 'env: ${{ fromJSON(needs.database.outputs.connection) }}' "$wf" || problems+=("does not pass the connection to the tests")
+  grep -A4 '^      database:' "$wf" | grep -q 'type: string' || problems+=("has no database input")
+  report "db   $wf"
+done
+if [ "$checked" -lt 3 ]; then
+  echo "FAIL fewer than three workflows have a database-version input"
   fail=1
 fi
 

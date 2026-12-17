@@ -1,0 +1,100 @@
+name: Self-test database
+
+# Internal, called only by self-test.yml: the test database of pest.yml and
+# pest-browser.yml, end to end. Its database job and its service are the same,
+# word for word (tests/workflows.sh checks it); in place of Pest, the test job
+# connects to the service with the DB_* variables the tests would get.
+on:
+  workflow_call:
+    inputs:
+      database:
+        type: string
+        required: true
+      database-version:
+        type: string
+        required: false
+        default: ""
+      expect-version:
+        description: Text the server's version must start with.
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  # A job's services can't come from a composite action, so the test database
+  # is described here, by an action of this repo checked out at the very
+  # commit this workflow runs from (docs/adr/0001), and the test job builds
+  # its one service from these outputs.
+  database:
+    name: Resolve test database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      image: ${{ steps.database.outputs.image }}
+      ports: ${{ steps.database.outputs.ports }}
+      options: ${{ steps.database.outputs.options }}
+      env: ${{ steps.database.outputs.env }}
+      connection: ${{ steps.database.outputs.connection }}
+    steps:
+      - name: Checkout ci-pipeline
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-pipeline
+          sparse-checkout: .github/actions/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Resolve test database
+        id: database
+        uses: ./.ci-pipeline/.github/actions/test-database
+        with:
+          database: ${{ inputs.database }}
+          version: ${{ inputs.database-version }}
+
+  connect:
+    name: Connect to the test database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    needs: database
+    services:
+      # An empty image (database "none") makes GitHub Actions skip the service.
+      database:
+        image: ${{ needs.database.outputs.image }}
+        env: ${{ fromJSON(needs.database.outputs.env) }}
+        ports: ${{ fromJSON(needs.database.outputs.ports) }}
+        options: ${{ needs.database.outputs.options }}
+    steps:
+      - name: Connect with the DB_* variables
+        env: ${{ fromJSON(needs.database.outputs.connection) }}
+        run: |
+          set -euo pipefail
+          # The step's env is the connection object, so the input comes inline.
+          expect='${{ inputs.expect-version }}'
+          case "${DB_CONNECTION-}" in
+            "")
+              test -z "$(docker ps -q)"
+              echo "no database, no service, no DB_* variables"
+              exit 0
+              ;;
+            mariadb | mysql)
+              version=$(mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USERNAME" -N -B "$DB_DATABASE" -e 'select version()')
+              ;;
+            pgsql)
+              version=$(psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" -d "$DB_DATABASE" -At -c 'show server_version')
+              ;;
+            *)
+              echo "::error::unexpected DB_CONNECTION $DB_CONNECTION"
+              exit 1
+              ;;
+          esac
+          echo "$DB_CONNECTION $version, database $DB_DATABASE"
+          [[ "$version" == "$expect"* ]] || { echo "::error::expected version $expect"; exit 1; }

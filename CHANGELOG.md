@@ -5,6 +5,34 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Pest and Pest Browser: MySQL and PostgreSQL test databases.** `database`
+  now takes `mysql` (default image `mysql:9.7`, the current LTS) and `postgres`
+  (`postgres:18`, `DB_CONNECTION=pgsql`, user `postgres`) besides `mariadb`.
+  Every engine serves a `testing` database on 127.0.0.1 at its standard port,
+  with no password.
+- **`database-version` input** on both workflows: the image tag of the
+  database, to match production (`"11.4"`, `"8.4"`, `"17"`, …). Empty, the
+  default, keeps the engine's default tag (`mariadb:11`, as before).
+
+### Changed
+
+- An unknown `database` value (a typo such as `postgress`) now fails the job
+  with a clear message; it used to run the tests with no database. A
+  `database-version` with `database: "none"` fails the same way.
+- Both workflows run a short job, *Resolve test database*, before the tests:
+  it describes the service through an internal action,
+  `.github/actions/test-database`, checked out at the workflow's own commit,
+  and the test job starts its one service from that. On private repositories
+  GitHub bills it as a minute of its own.
+- The tests run in one step, *Run Pest Tests* (or *Run Pest Browser Tests*),
+  whatever the database; the `(MariaDB)` variant of the step is gone. Branch
+  protection rules that require a job by name are unaffected; a new required
+  check appears only if you list *Resolve test database* yourself.
+
 ## [2.1.1] - 2026-12-17
 
 ### Fixed
