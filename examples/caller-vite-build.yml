@@ -26,7 +26,7 @@ jobs:
     # with:
       # All inputs are optional: uncomment `with:` and the ones you need.
       # Node and PHP versions are auto-detected from the project (PHP never
-      # below the 8.3 floor); when it declares none, the workflows' own
+      # below the PHP floor); when it declares none, the workflows' own
       # fallbacks apply (see the README). Uncomment to pick other fallbacks:
       # node-version: "24"
       # php-version: "8.5"

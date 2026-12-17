@@ -28,7 +28,7 @@ jobs:
     uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@v2
     with:
       # All inputs are optional. PHP and Node versions are auto-detected from
-      # the project (PHP never below the 8.3 floor); when it declares none, the
+      # the project (PHP never below the PHP floor); when it declares none, the
       # workflows' own fallbacks apply (see the README). Uncomment to pick
       # other fallbacks:
       # php-version: "8.5"

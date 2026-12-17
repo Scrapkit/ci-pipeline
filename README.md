@@ -218,7 +218,7 @@ level): if a branch protection rule requires them, require these names.
 | Input               | Default | Description                                                                        |
 | ------------------- | ------- | ---------------------------------------------------------------------------------- |
 | `working-directory` | `.`     | Directory to test (contains `composer.json` / `composer.lock`).                    |
-| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
+| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the [PHP floor](#php-version). |
 | `database`          | `none`  | `mariadb`, `mysql` or `postgres` to start that service with a `testing` database (see [Test database](#test-database)). |
 | `database-version`  | (empty) | Image tag of the database; empty for the engine's default.                         |
 
@@ -317,7 +317,7 @@ modifying files).
 | Input | Default | Description |
 | --- | --- | --- |
 | `working-directory` | `.` | Directory to check (contains `composer.json` / lockfile). |
-| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
+| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the [PHP floor](#php-version). |
 
 ## Using the Rector Check workflow
 
@@ -358,7 +358,7 @@ in with `withCache(cacheClass: FileCacheStorage::class)`; 2.6.0–2.6.2 cannot.
 | Input | Default | Description |
 | --- | --- | --- |
 | `working-directory` | `.` | Directory to check (contains `composer.json` / lockfile). |
-| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
+| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the [PHP floor](#php-version). |
 | `cache-directory` | `/tmp/rector_cached_files` | Rector's cache directory (relative to `working-directory`). Set it only when `rector.php` sets its own with `withCache()`. |
 
 ## Using the PHPStan workflow
@@ -387,7 +387,7 @@ in `require-dev`, plus a `phpstan.neon`. The workflow runs `composer install` an
 | Input | Default | Description |
 | --- | --- | --- |
 | `working-directory` | `.` | Directory to analyse (contains `composer.json` / `composer.lock`). |
-| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
+| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the [PHP floor](#php-version). |
 
 ## Using the Vite Build workflow
 
@@ -432,7 +432,7 @@ exists.
 | ------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`           | Directory to build (contains `package.json` / lockfile).                                                         |
 | `node-version`      | empty        | Fallback Node version, used only when the project declares none; empty for the workflows' own (see [Node version](#node-version)). |
-| `php-version` | empty | Fallback PHP version for Laravel projects, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
+| `php-version` | empty | Fallback PHP version for Laravel projects, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the [PHP floor](#php-version). |
 | `build-script`      | `build`       | npm script that runs the production build.                                                                       |
 | `type-check-script` | `types:check` | npm script that runs the TypeScript type check. Pass an empty string to skip it.                                 |
 
@@ -486,7 +486,7 @@ names.
 | Input               | Default        | Description                                                                                                      |
 | ------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `working-directory` | `.`            | Directory to test (contains `composer.json` / `package.json`).                                                   |
-| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the 8.3 floor. |
+| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the [PHP floor](#php-version). |
 | `node-version`      | empty         | Fallback Node version, used only when the project declares none; empty for the workflows' own (see [Node version](#node-version)). |
 | `database`          | `none`         | `mariadb`, `mysql` or `postgres` to start that service with a `testing` database (see [Test database](#test-database)). |
 | `database-version`  | (empty)        | Image tag of the database; empty for the engine's default.                                                       |
