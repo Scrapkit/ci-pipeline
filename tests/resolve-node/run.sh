@@ -6,7 +6,7 @@
 # the workflow passes; without one, the script uses its own.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-script="$here/../../.github/actions/resolve-node/resolve-node.sh"
+script="$here/../../.github/actions/setup-node-project/resolve-node.sh"
 err=$(mktemp)
 fail=0
 for case in "$here"/*/; do

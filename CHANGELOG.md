@@ -5,6 +5,25 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Node project setup in one shared action.** ESLint, Prettier Check, Vitest,
+  Playwright, Vite Build and Pest Browser set Node up through
+  `.github/actions/setup-node-project` (the Node version, `actions/setup-node`
+  with its npm cache, `npm ci`), which replaces `resolve-node` and the steps each
+  workflow repeated. The Node version and the installed packages are the same as
+  before.
+- **Shared actions run from outside the workspace.** The workflows move their
+  checkout of `ci-pipeline` to the runner's temporary directory instead of
+  deleting it after use, so the shared actions can use actions with post steps.
+  The Composer cache of the PHP workflows now goes through `actions/cache`, which
+  saves it at the end of a successful job (before, it was saved right after
+  `composer install`, even when the tests then failed). The workflows need the
+  GitHub-hosted runner layout: on a runner laid out otherwise the job stops with
+  an error that says so (see Runners in the README).
+
 ## [2.2.2] - 2026-12-17
 
 ### Changed

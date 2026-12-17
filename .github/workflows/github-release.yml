@@ -55,16 +55,24 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
+      # Out of the workspace, so no tool scans it, and still there when the
+      # actions' post steps run at the end of the job.
+      - name: Move ci-pipeline out of the workspace
+        run: |
+          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
+            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ci-pipeline"
+          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
+
       - name: Estrai le note dal CHANGELOG
         id: notes
-        uses: ./.ci-pipeline/.github/actions/changelog-notes
+        uses: ./../../_temp/ci-pipeline/.github/actions/changelog-notes
         with:
           working-directory: ${{ inputs.working-directory }}
           changelog: ${{ inputs.changelog }}
           tag: ${{ inputs.tag || github.ref_name }}
-
-      - name: Remove ci-pipeline checkout
-        run: rm -rf .ci-pipeline
 
       - name: Crea o aggiorna la release
         env:

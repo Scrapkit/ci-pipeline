@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The step of resolve-node: runs resolve-node.sh in the consumer project and
-# writes its result to $GITHUB_OUTPUT, as `file` (a path from the workspace
-# root, which is where setup-node's node-version-file starts) or `version`.
+# The version step of setup-node-project: runs resolve-node.sh in the consumer
+# project and writes its result to $GITHUB_OUTPUT, as `file` (a path from the
+# workspace root, which is where setup-node's node-version-file starts) or
+# `version`.
 # Run from the project directory, with WD (that directory, as given to the
 # action) and FALLBACK set (empty for the script's own).
 #

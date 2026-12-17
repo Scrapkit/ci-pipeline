@@ -3,8 +3,8 @@ description: >-
   PHP project setup for a consumer project: installs PHP at the consumer
   project's declared PHP version (else the fallback, never below the PHP floor),
   then its Composer dependencies, through a cache, and, when asked, the Laravel
-  environment. Internal to
-  Scrapkit/ci-pipeline: the workflows check it out at their own commit (see
+  environment. Internal to Scrapkit/ci-pipeline: the workflows check it out
+  at their own commit and run it from outside the workspace (see
   docs/adr/0001-shared-action-checked-out-at-workflow-sha.md).
 
 inputs:
@@ -61,14 +61,10 @@ runs:
     # One cache per PHP version, so a project moving to a new branch does not
     # restore packages resolved for the old one. composer.json is hashed too:
     # without a composer.lock the key would collapse to the bare restore key
-    # and freeze a stale cache.
-    #
-    # Restore and save are separate steps, not actions/cache: its post step
-    # runs at the end of the job, from this action's directory, which the
-    # workflow has removed by then (docs/adr/0001). No step here may have a
-    # post step.
-    - id: cache
-      uses: actions/cache/restore@v5
+    # and freeze a stale cache. Saved by the post step at the end of a
+    # successful job, as setup-node saves the npm cache; the post step runs
+    # from this action's directory, outside the workspace (docs/adr/0001).
+    - uses: actions/cache@v5
       with:
         path: ${{ steps.composer-cache.outputs.dir }}
         key: composer-${{ runner.os }}-php${{ steps.resolve.outputs.version }}-${{ hashFiles(format('{0}/composer.lock', inputs.working-directory), format('{0}/composer.json', inputs.working-directory)) }}
@@ -87,14 +83,6 @@ runs:
           *) echo "::error::composer-scripts must be \"true\" or \"false\", got \"$COMPOSER_SCRIPTS\""; exit 1 ;;
         esac
         composer install "${flags[@]}"
-
-    # Saved as soon as the packages are in, so a run whose tests fail still
-    # leaves the cache for the next one.
-    - if: steps.cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v5
-      with:
-        path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ steps.cache.outputs.cache-primary-key }}
 
     # Last: artisan needs vendor/ to boot.
     - shell: bash

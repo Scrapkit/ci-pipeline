@@ -1,0 +1,49 @@
+name: Set up Node project
+description: >-
+  Node project setup for a consumer project: installs Node at the version the
+  project declares (.nvmrc, .node-version or package.json), else the fallback,
+  then its npm dependencies with npm ci, through a cache. Internal to
+  Scrapkit/ci-pipeline: the workflows check it out at their own commit and run
+  it from outside the workspace (see
+  docs/adr/0001-shared-action-checked-out-at-workflow-sha.md).
+
+inputs:
+  working-directory:
+    description: Directory of the consumer project (contains package.json and package-lock.json).
+    required: false
+    default: "."
+  fallback:
+    description: >-
+      Fallback Node version, used when the project declares none. Empty for
+      the workflows' own, kept in resolve-node.sh.
+    required: false
+    default: ""
+
+outputs:
+  version:
+    description: The Node version installed, e.g. v24.11.0.
+    value: ${{ steps.setup-node.outputs.node-version }}
+
+runs:
+  using: composite
+  steps:
+    # Exactly one of `file` and `version`; setup-node takes whichever is set.
+    - id: resolve
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        WD: ${{ inputs.working-directory }}
+        FALLBACK: ${{ inputs.fallback }}
+      run: bash "$GITHUB_ACTION_PATH/action.sh"
+
+    - id: setup-node
+      uses: actions/setup-node@v6
+      with:
+        node-version: ${{ steps.resolve.outputs.version }}
+        node-version-file: ${{ steps.resolve.outputs.file }}
+        cache: npm
+        cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: npm ci

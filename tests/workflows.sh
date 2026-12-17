@@ -7,11 +7,10 @@
 # environment; the others, checks among them, never do. No workflow creates the
 # .env itself.
 #
-# Every workflow that runs on Node (it has a node-version input) must resolve
-# its Node version through the shared action, passing that input as the
-# fallback, empty by default like php-version, then set Node up with the one setup-node step below, after the
-# ci-pipeline checkout is gone (setup-node has a post step, which can't run
-# from inside .ci-pipeline: docs/adr/0001).
+# Every workflow that runs on Node (it has a node-version input) must set Node
+# up through the shared action, passing that input as the fallback, empty by
+# default like php-version, and never set up Node or install npm packages
+# itself.
 #
 # The GitHub Release workflow must take its notes from the shared action and
 # never parse the changelog itself.
@@ -21,19 +20,35 @@
 # its one service from that job's outputs, word for word, and pass the DB_*
 # variables only through the connection output.
 #
-# All four actions are checked out at the workflow's own commit.
+# Every workflow that uses the shared actions checks ci-pipeline out at its
+# own commit and moves it out of the workspace with the two steps below, word
+# for word, and uses the actions from there (docs/adr/0001).
 set -uo pipefail
 cd "$(dirname "$0")/../.github/workflows"
 fail=0
 
-# The setup-node step of every Node workflow, word for word.
-setup_node='      - name: Setup Node.js
-        uses: actions/setup-node@v6
+# The ci-pipeline checkout and its move out of the workspace, word for word.
+actions=./../../_temp/ci-pipeline/.github/actions
+checkout='      - name: Checkout ci-pipeline
+        uses: actions/checkout@v5
         with:
-          node-version: ${{ steps.node.outputs.version }}
-          node-version-file: ${{ steps.node.outputs.file }}
-          cache: npm
-          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json'
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ci-pipeline
+          sparse-checkout: .github/actions/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # Out of the workspace, so no tool scans it, and still there when the
+      # actions'"'"' post steps run at the end of the job.
+      - name: Move ci-pipeline out of the workspace
+        run: |
+          if [ "$(realpath "$GITHUB_WORKSPACE/../../_temp")" != "$(realpath "$RUNNER_TEMP")" ]; then
+            echo "::error::ci-pipeline needs the GitHub-hosted runner layout, RUNNER_TEMP at \$GITHUB_WORKSPACE/../../_temp (docs/adr/0001); here RUNNER_TEMP is $RUNNER_TEMP"
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ci-pipeline"
+          mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"'
 
 # The database job and the test job's service of every test database
 # workflow, word for word.
@@ -50,19 +65,11 @@ database_job='  database:
       env: ${{ steps.database.outputs.env }}
       connection: ${{ steps.database.outputs.connection }}
     steps:
-      - name: Checkout ci-pipeline
-        uses: actions/checkout@v5
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .ci-pipeline
-          sparse-checkout: .github/actions/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
+'"$checkout"'
 
       - name: Resolve test database
         id: database
-        uses: ./.ci-pipeline/.github/actions/test-database
+        uses: '"$actions"'/test-database
         with:
           database: ${{ inputs.database }}
           version: ${{ inputs.database-version }}'
@@ -76,9 +83,15 @@ database_service='    needs: database
         options: ${{ needs.database.outputs.options }}'
 
 checkout_problems() { # checkout_problems <workflow>: appends to problems
-  grep -q 'ref: ${{ job.workflow_sha }}' "$1" || problems+=("does not check out ci-pipeline at job.workflow_sha")
-  grep -q 'sparse-checkout-cone-mode: false' "$1" || problems+=("checks out more than .github/actions/")
-  grep -q 'run: rm -rf .ci-pipeline' "$1" || problems+=("leaves .ci-pipeline in the workspace")
+  local checkouts content rest blocks
+  checkouts=$(grep -c 'path: .ci-pipeline$' "$1")
+  content=$(cat "$1")
+  rest=${content//"$checkout"/}
+  blocks=$(( (${#content} - ${#rest}) / ${#checkout} ))
+  [ "$checkouts" -gt 0 ] || problems+=("does not check out ci-pipeline")
+  [ "$blocks" -eq "$checkouts" ] || problems+=("ci-pipeline checkout or move differs from the shared steps")
+  grep -q '\.ci-pipeline/\.github' "$1" && problems+=("uses the actions from inside the workspace")
+  grep -q 'rm -rf \.ci-pipeline' "$1" && problems+=("removes .ci-pipeline instead of moving it")
 }
 
 line_of() { # line_of <workflow> <fixed string>: first line number, or 0
@@ -100,7 +113,7 @@ checked=0
 for wf in $(grep -l '^      php-version:' *.yml); do
   checked=$((checked + 1))
   problems=()
-  grep -q 'uses: ./.ci-pipeline/.github/actions/setup-php-project' "$wf" || problems+=("does not use the setup-php-project action")
+  grep -qF "uses: $actions/setup-php-project" "$wf" || problems+=("does not use the setup-php-project action")
   grep -q 'shivammathur/setup-php' "$wf" && problems+=("sets up PHP itself")
   grep -q 'composer install' "$wf" && problems+=("installs Composer packages itself")
   grep -qE 'key:generate|\.env\.example' "$wf" && problems+=("creates the Laravel .env itself")
@@ -125,16 +138,11 @@ checked=0
 for wf in $(grep -l '^      node-version:' *.yml); do
   checked=$((checked + 1))
   problems=()
-  grep -q 'uses: ./.ci-pipeline/.github/actions/resolve-node' "$wf" || problems+=("does not use the resolve-node action")
+  [ "$(grep -cF "uses: $actions/setup-node-project" "$wf")" -eq 1 ] || problems+=("does not set Node up through the setup-node-project action exactly once")
   grep -qE '\.nvmrc|[^.a-z]\.node-version|"(engines|node)"' "$wf" && problems+=("resolves the Node version itself")
-  [ "$(grep -c 'uses: actions/setup-node@' "$wf")" -eq 1 ] || problems+=("does not set Node up exactly once")
-  [[ "$(cat "$wf")" == *"$setup_node"* ]] || problems+=("setup-node step differs from the shared one")
-  grep -q 'run: npm ci$' "$wf" || problems+=("does not install with npm ci")
+  grep -q 'actions/setup-node@' "$wf" && problems+=("sets up Node itself")
+  grep -qE '\bnpm (ci|install|i)\b' "$wf" && problems+=("installs npm packages itself")
   checkout_problems "$wf"
-  resolve=$(line_of "$wf" 'uses: ./.ci-pipeline/.github/actions/resolve-node')
-  remove=$(line_of "$wf" 'run: rm -rf .ci-pipeline')
-  setup=$(line_of "$wf" 'uses: actions/setup-node@')
-  [ "$resolve" -lt "$remove" ] && [ "$remove" -lt "$setup" ] || problems+=("not in the order resolve-node, remove .ci-pipeline, setup-node")
   grep -A4 '^      node-version:' "$wf" | grep -qx '        default: ""' || problems+=("node-version default is not empty")
   grep -qx '          fallback: ${{ inputs.node-version }}' "$wf" || problems+=("does not pass node-version as the fallback")
   report "node $wf"
@@ -163,7 +171,7 @@ fi
 
 problems=()
 wf=github-release.yml
-grep -q 'uses: ./.ci-pipeline/.github/actions/changelog-notes' "$wf" || problems+=("does not use the changelog-notes action")
+grep -qF "uses: $actions/changelog-notes" "$wf" || problems+=("does not use the changelog-notes action")
 grep -qE '\b(awk|sed)\b' "$wf" && problems+=("parses the changelog itself")
 checkout_problems "$wf"
 code=$(line_of "$wf" 'name: Checkout code')

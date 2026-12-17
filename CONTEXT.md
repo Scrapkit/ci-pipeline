@@ -61,6 +61,11 @@ workflows' own (the current LTS), kept in one place and bumped by hand with a re
 unless the consumer project picks another through the `node-version` input.
 _Avoid_: default Node
 
+**Node project setup**:
+Getting a consumer project ready to run a Node tool: Node at the version it resolves to,
+with the project's npm dependencies installed (`npm ci`).
+_Avoid_: Node install, npm setup
+
 ## Test database
 
 **Test database**:
