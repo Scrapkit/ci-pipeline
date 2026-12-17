@@ -23,9 +23,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   The PHP version comes from `composer.json#config.platform.php`, else the
   highest version `require.php` allows, else the `php-version` fallback (`8.3`).
-  Unlike Pint Check, upper bounds written with a space (`< 8.4`) are dropped
-  too, and a bare major (`^8`) counts as `8.0`.
   See [`examples/caller-rector-check.yml`](examples/caller-rector-check.yml).
+
+### Fixed
+
+- **`pint-check.yml`** picked the wrong PHP version for two kinds of
+  `require.php` constraint. An upper bound written with a space (`>= 8.1 < 8.4`)
+  was kept, so the job set up 8.4, a version the project excludes. A bare major
+  (`^7.4 || ^8`) was skipped, so the job fell back to end-of-life 7.4. Both now
+  resolve as intended: 8.1 and 8.0. Rector Check shares the same logic.
 
 ## [1.1.0] - 2026-07-25
 
