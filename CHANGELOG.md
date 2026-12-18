@@ -10,10 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **The shared actions run their scripts through one helper.** The steps of
-  Set up PHP project, Set up Node project, Changelog notes and Test database each
-  kept their own copy of the same few lines: run the script, replay its errors
-  and warnings as annotations, and write nothing when it fails. They now share
-  `.github/actions/lib/capture.sh`. Behaviour is unchanged.
+  Set up PHP project, Set up Node project, Changelog notes and Test database
+  each kept their own copy of the same few lines: run the script, replay its
+  errors and warnings as annotations, and write nothing when it fails. They now
+  share `.github/actions/lib/capture.sh`. Behaviour is unchanged.
 
 ## [2.4.4] - 2026-12-18
 
