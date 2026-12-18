@@ -5,15 +5,15 @@
 # TAG and CHANGELOG set.
 #
 # The script's stderr (its ::error:: line) is replayed on stdout, where the
-# runner turns it into an annotation; on failure nothing is written.
+# runner turns it into an annotation; on failure nothing is written (see
+# lib/capture.sh).
 set -euo pipefail
+source "$(dirname "$0")/../lib/capture.sh"
 
 : "${TAG:?TAG must be set}"
 : "${CHANGELOG:?CHANGELOG must be set}"
 : "${RUNNER_TEMP:?RUNNER_TEMP must be set}"
-messages=$(mktemp)
-trap 'rm -f "$messages"' EXIT
-notes=$(bash "$(dirname "$0")/changelog-notes.sh" "$TAG" "$CHANGELOG" 2>"$messages") || { cat "$messages"; exit 1; }
+capture notes "$(dirname "$0")/changelog-notes.sh" "$TAG" "$CHANGELOG"
 
 file="$RUNNER_TEMP/release-notes.md"
 printf '%s\n' "$notes" > "$file"
