@@ -3,8 +3,8 @@ name: Rector Check
 # Reusable workflow: runs Rector in dry-run mode against a PHP project.
 # The project owns its own Rector config (rector.php) and dependencies; this
 # workflow just installs them and runs rector process --dry-run, failing when
-# Rector would change something. Needs Rector >= 2.0.10 (--output-format=github);
-# the cache only pays off from 2.6.3, before which Rector caches in memory on CI.
+# Rector would change something, printing the diff. Needs Rector 2; the cache
+# only pays off from 2.6.3, before which Rector caches in memory on CI.
 # Call it from a consumer repo with:
 #   uses: Scrapkit/ci-pipeline/.github/workflows/rector-check.yml@v2
 on:
@@ -104,4 +104,6 @@ jobs:
 
       - name: Run Rector Check
         working-directory: ${{ inputs.working-directory }}
-        run: vendor/bin/rector process --dry-run --no-progress-bar --output-format=github
+        # Console output, the diff of each file: Rector 2.9 dropped the github
+        # format (deprecated since 2.7).
+        run: vendor/bin/rector process --dry-run --no-progress-bar

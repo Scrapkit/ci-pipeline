@@ -3,8 +3,8 @@
 # Copy this into a consumer project as `.github/workflows/rector.yml`.
 # It invokes the reusable Rector Check workflow from Scrapkit/ci-pipeline.
 #
-# The project just needs its own Rector setup (rector/rector >= 2.0.10 in
-# require-dev, plus a rector.php; the cache between runs needs >= 2.6.3). This workflow runs `composer install` and
+# The project just needs its own Rector setup (rector/rector 2 in require-dev,
+# plus a rector.php; the cache between runs needs >= 2.6.3). This workflow runs `composer install` and
 # `vendor/bin/rector process --dry-run` for you, and fails when Rector would
 # change something. Fix locally with `vendor/bin/rector`.
 name: Rector

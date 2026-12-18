@@ -1,0 +1,8 @@
+{
+    "name": "scrapkit/ci-pipeline-vite-fixture",
+    "description": "Minimal Laravel-like consumer project the self-test runs Vite Build against: no packages, only the autoloader its artisan stand-in loads.",
+    "type": "project",
+    "require": {
+        "php": "^8.2"
+    }
+}

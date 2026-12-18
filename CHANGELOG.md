@@ -5,6 +5,17 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Rector Check works with Rector 2.9.** It ran Rector with
+  `--output-format=github`, which Rector 2.9.0 removed (deprecated since 2.7),
+  so the check failed on every project with Rector 2.9 or later. It now uses
+  Rector's console output: the diff of each file Rector would change is in the
+  job log, and no longer shows up as PR annotations. Any Rector 2 release works
+  (the cache between runs still needs 2.6.3).
+
 ## [2.4.1] - 2026-12-17
 
 ### Changed
