@@ -150,31 +150,6 @@ jobs:
           echo "notes file: $NOTES"
           diff "$NOTES" tests/changelog-notes/link-references/expected
 
-  # The test database of pest.yml and pest-browser.yml, through the same jobs:
-  # one service per engine, at its default version and at a given one, and
-  # none at all.
-  test-database:
-    name: Test database
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - database: none
-          - database: mariadb
-            expect-version: "11."
-          - database: mysql
-            expect-version: "9.7."
-          - database: postgres
-            expect-version: "18."
-          - database: postgres
-            database-version: "17"
-            expect-version: "17."
-    uses: ./.github/workflows/self-test-database.yml
-    with:
-      database: ${{ matrix.database }}
-      database-version: ${{ matrix.database-version || '' }}
-      expect-version: ${{ matrix.expect-version || '' }}
-
   # End to end: reusable workflows check out ci-pipeline at their own commit
   # (job.workflow_sha), move it out of the workspace and use the shared
   # actions from there, post steps included (Composer and npm caches). Pint
@@ -195,10 +170,23 @@ jobs:
 
   # End to end through the Pest wrapper and the internal _pest.yml it calls:
   # the database job, the service built from its outputs, PHP project setup
-  # and the DB_* variables, which the fixture's one test connects with.
+  # and the DB_* variables, which the fixture's one test connects with. One
+  # service per engine, at its default version and at a given one, and none
+  # at all; the image tag of each is covered by tests/test-database.
   pest:
-    name: Pest on the Pest fixture project
+    name: Pest (${{ matrix.database }}${{ matrix.database-version && format(' {0}', matrix.database-version) || '' }}) on the Pest fixture project
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: none
+          - database: mariadb
+          - database: mysql
+          - database: postgres
+          - database: postgres
+            database-version: "17"
     uses: ./.github/workflows/pest.yml
     with:
       working-directory: tests/fixture-pest-project
-      database: mariadb
+      database: ${{ matrix.database }}
+      database-version: ${{ matrix.database-version || '' }}

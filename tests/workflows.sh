@@ -17,9 +17,10 @@
 # call it locally, so a release runs the code it releases.
 #
 # Every workflow that runs a test database (it has a database-version input)
-# must describe it with the shared action, in the database job below, build
-# its one service from that job's outputs, word for word, and pass the DB_*
-# variables only through the connection output.
+# must describe it with the shared action, passing it the database inputs,
+# build its one service from that job's outputs, and pass the DB_* variables
+# only through the connection output. There is one such workflow, _pest.yml,
+# which the self-test runs end to end, so it is not compared with a copy.
 #
 # A wrapper (any workflow that calls an internal _*.yml) is the public
 # interface of that internal workflow: one job that calls it and runs no steps,
@@ -63,38 +64,6 @@ checkout='      - name: Checkout ci-pipeline
           fi
           rm -rf "$RUNNER_TEMP/ci-pipeline"
           mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"'
-
-# The database job and the test job's service of every test database
-# workflow, word for word.
-database_job='  database:
-    name: Resolve test database
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      image: ${{ steps.database.outputs.image }}
-      ports: ${{ steps.database.outputs.ports }}
-      options: ${{ steps.database.outputs.options }}
-      env: ${{ steps.database.outputs.env }}
-      connection: ${{ steps.database.outputs.connection }}
-    steps:
-'"$checkout"'
-
-      - name: Resolve test database
-        id: database
-        uses: '"$actions"'/test-database
-        with:
-          database: ${{ inputs.database }}
-          version: ${{ inputs.database-version }}'
-database_service='    needs: database
-    services:
-      # An empty image (database "none") makes GitHub Actions skip the service.
-      database:
-        image: ${{ needs.database.outputs.image }}
-        env: ${{ fromJSON(needs.database.outputs.env) }}
-        ports: ${{ fromJSON(needs.database.outputs.ports) }}
-        options: ${{ needs.database.outputs.options }}'
 
 checkout_problems() { # checkout_problems <workflow>: appends to problems
   local checkouts content rest blocks
@@ -178,16 +147,25 @@ for wf in $(grep -lx '      database-version:' *.yml); do
   is_wrapper "$wf" && continue
   checked=$((checked + 1))
   problems=()
-  [[ "$(cat "$wf")" == *"$database_job"* ]] || problems+=("database job differs from the shared one")
-  [[ "$(cat "$wf")" == *"$database_service"* ]] || problems+=("service differs from the shared one")
+  [ "$(grep -cF "uses: $actions/test-database" "$wf")" -eq 1 ] || problems+=("does not describe the database through the test-database action exactly once")
+  grep -qx '          database: ${{ inputs.database }}' "$wf" || problems+=("does not pass the database input to the action")
+  grep -qx '          version: ${{ inputs.database-version }}' "$wf" || problems+=("does not pass database-version to the action")
+  checkout_problems "$wf"
+  grep -qx '    needs: database' "$wf" || problems+=("test job does not need the database job")
+  for key in image options; do
+    grep -qx "        $key: \${{ needs.database.outputs.$key }}" "$wf" || problems+=("service $key does not come from the database job")
+  done
+  for key in env ports; do
+    grep -qx "        $key: \${{ fromJSON(needs.database.outputs.$key) }}" "$wf" || problems+=("service $key does not come from the database job")
+  done
   [ "$(grep -c '^    services:' "$wf")" -eq 1 ] || problems+=("does not declare exactly one services block")
   grep -qE 'image: (mariadb|mysql|postgres)|DB_CONNECTION:' "$wf" && problems+=("sets up a database itself")
   grep -q 'env: ${{ fromJSON(needs.database.outputs.connection) }}' "$wf" || problems+=("does not pass the connection to the tests")
   grep -A4 '^      database:' "$wf" | grep -q 'type: string' || problems+=("has no database input")
   report "db   $wf"
 done
-if [ "$checked" -lt 2 ]; then
-  echo "FAIL fewer than two workflows have a database-version input"
+if [ "$checked" -lt 1 ]; then
+  echo "FAIL no workflow runs a test database (_pest)"
   fail=1
 fi
 
