@@ -1,6 +1,6 @@
 name: Pest Browser
 
-# Reusable workflow: runs a Pest v4 browser-testing suite (pest-plugin-browser,
+# Reusable workflow: runs a Pest v4 or v5 browser-testing suite (pest-plugin-browser,
 # Playwright-based) against a Laravel project. Browser tests need the full
 # stack: PHP + Composer deps, built Vite assets (real JS, no withoutVite), a
 # Playwright browser, and optionally a database. Call it from a consumer repo

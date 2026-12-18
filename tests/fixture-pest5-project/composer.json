@@ -1,0 +1,16 @@
+{
+    "name": "scrapkit/ci-pipeline-pest5-fixture",
+    "description": "Minimal Pest 5 project the self-test runs pest.yml against, with no database.",
+    "type": "project",
+    "require": {
+        "php": "^8.4"
+    },
+    "require-dev": {
+        "pestphp/pest": "^5.0"
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    }
+}

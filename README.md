@@ -18,7 +18,7 @@ workflows just _run_ it.
 | Rector Check   | [`.github/workflows/rector-check.yml`](.github/workflows/rector-check.yml)       | Installs deps and runs Rector in `--dry-run` mode against a PHP project (`workflow_call`).         |
 | PHPStan        | [`.github/workflows/phpstan.yml`](.github/workflows/phpstan.yml)                 | Installs Composer deps and runs PHPStan against a PHP project (`workflow_call`).                  |
 | Vite Build     | [`.github/workflows/vite-build.yml`](.github/workflows/vite-build.yml)           | Installs deps and runs the production Vite build + type check (`workflow_call`).                  |
-| Pest Browser   | [`.github/workflows/pest-browser.yml`](.github/workflows/pest-browser.yml)       | Installs PHP + Node deps, builds assets, installs Chromium and runs a Pest v4 browser suite (`workflow_call`). |
+| Pest Browser   | [`.github/workflows/pest-browser.yml`](.github/workflows/pest-browser.yml)       | Installs PHP + Node deps, builds assets, installs Chromium and runs a Pest v4 or v5 browser suite (`workflow_call`). |
 | GitHub Release | [`.github/workflows/github-release.yml`](.github/workflows/github-release.yml)   | Opens the GitHub Release for the pushed tag, with the notes taken from the CHANGELOG (`workflow_call`).        |
 
 Reference a workflow by its moving major tag (`@v2`); pin an exact release
@@ -176,8 +176,9 @@ jobs:
     uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@v2
 ```
 
-The project just needs its own Pest setup — `pestphp/pest` in `require-dev`,
-plus its `tests/Pest.php` / `phpunit.xml`. The workflow runs `composer install`
+The project just needs its own Pest setup — `pestphp/pest` (v4 or v5) in
+`require-dev`, plus its `tests/Pest.php` / `phpunit.xml`. Pest 5 needs PHP 8.4,
+so its `require.php` (`^8.4`) already gives 8.4 (see [PHP version](#php-version)). The workflow runs `composer install`
 and `vendor/bin/pest --parallel` for you. For Laravel projects (an `artisan`
 file is present) without a `.env` it also creates one from `.env.example` and
 runs `php artisan key:generate`, so the suite has an `APP_KEY` without committing
@@ -465,8 +466,8 @@ jobs:
       database: "mariadb"
 ```
 
-The project just needs its own Pest v4 browser setup —
-`pestphp/pest-plugin-browser` in `require-dev`, `playwright` in
+The project just needs its own Pest v4 or v5 browser setup —
+`pestphp/pest-plugin-browser` (4.x or 5.x, matching Pest) in `require-dev`, `playwright` in
 `devDependencies`, and tests in `tests/Browser`. The workflow installs Composer
 and npm deps, creates a `.env` with a generated `APP_KEY` (from `.env.example`,
 when the project has no `.env`), builds the Vite assets (real JS — browser tests

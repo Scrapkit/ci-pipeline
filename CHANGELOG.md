@@ -5,6 +5,16 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Pest 5 is supported.** Pest and Pest Browser run Pest 5 (and
+  `pest-plugin-browser` 5) as they run Pest 4, with no change to the workflows:
+  the self-test now runs both on Pest 5 projects too. Pest 5 needs PHP 8.4,
+  which a project requiring `^8.4` already gets. The Playwright known issue
+  applies to `pest-plugin-browser` 5 as well: keep `playwright` below 1.66.
+
 ## [2.4.3] - 2026-12-18
 
 ### Changed
