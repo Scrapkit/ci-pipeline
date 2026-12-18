@@ -6,16 +6,14 @@
 # Run from the project directory, with WD (that directory, as given to the
 # action) and FALLBACK set (empty for the script's own).
 #
-# The source is assigned before it is written, so a failing script fails the
-# step. The script's stderr (the invalid package.json error) is replayed on
-# stdout, where the runner turns ::error:: lines into annotations.
+# A failing script fails the step, writing nothing. The script's stderr (the
+# invalid package.json error) is replayed on stdout, where the runner turns
+# ::error:: lines into annotations (see lib/capture.sh).
 set -euo pipefail
+source "$(dirname "$0")/../lib/capture.sh"
 
 : "${WD:?WD must be set}"
-messages=$(mktemp)
-trap 'rm -f "$messages"' EXIT
-source=$(bash "$(dirname "$0")/resolve-node.sh" 2>"$messages") || { cat "$messages"; exit 1; }
-cat "$messages"
+capture source "$(dirname "$0")/resolve-node.sh"
 case "$source" in
   "file "*) echo "file=${WD%/}/${source#file }" >> "$GITHUB_OUTPUT" ;;
   "version "*) echo "version=${source#version }" >> "$GITHUB_OUTPUT" ;;

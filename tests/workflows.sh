@@ -41,6 +41,10 @@
 # vite-build.yml make it, nothing else under .github looks for artisan another
 # way, and vite-build sets PHP up only when its test found one.
 #
+# Every action step (.github/actions/*/action.sh) runs its script through the
+# shared capture helper (lib/capture.sh) and keeps no copy of it: no temp file
+# or trap of its own.
+#
 # Every workflow that uses the shared actions checks ci-pipeline out at its
 # own commit and moves it out of the workspace with the two steps below, word
 # for word, and uses the actions from there (docs/adr/0001).
@@ -297,6 +301,25 @@ if [ ${#laravel_problems[@]} -eq 0 ]; then
   echo "ok   Laravel app test ([ -f artisan ]) only in laravel-env.sh and vite-build.yml"
 else
   echo "FAIL Laravel app test: $(IFS=';'; echo "${laravel_problems[*]}")"
+  fail=1
+fi
+
+# The action steps: one capture helper, no copies of it.
+step_problems=()
+steps=0
+for f in ../actions/*/action.sh; do
+  steps=$((steps + 1))
+  name=${f#../actions/}
+  grep -qxF 'source "$(dirname "$0")/../lib/capture.sh"' "$f" || step_problems+=("${name} does not source lib/capture.sh")
+  grep -qE '^capture [a-z_]+ "\$\(dirname "\$0"\)/' "$f" || step_problems+=("${name} runs no script through capture")
+  ! grep -qE 'mktemp|trap ' "$f" || step_problems+=("${name} keeps its own temp file or trap")
+done
+# Guards the selection: the four actions with a step.
+[ "$steps" -eq 4 ] || step_problems+=("expected 4 action steps, found $steps")
+if [ ${#step_problems[@]} -eq 0 ]; then
+  echo "ok   action steps run their script through lib/capture.sh ($steps)"
+else
+  echo "FAIL action steps: $(IFS=';'; echo "${step_problems[*]}")"
   fail=1
 fi
 
