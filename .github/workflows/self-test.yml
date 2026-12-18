@@ -241,6 +241,14 @@ jobs:
       database: ${{ matrix.database }}
       database-version: ${{ matrix.database-version || '' }}
 
+  # The same workflow on a Pest 5 project (PHP ^8.4, so 8.4 is set up): the
+  # job does not depend on the Pest version; the database path is covered above.
+  pest-5:
+    name: Pest (none) on the Pest 5 fixture project
+    uses: ./.github/workflows/pest.yml
+    with:
+      working-directory: tests/fixture-pest5-project
+
   # End to end through the Pest Browser wrapper: the browser branch of
   # _pest.yml (Node project setup, npm run build, the Playwright browser
   # install) before Pest. The fixture has no Laravel: its one test serves the
@@ -251,3 +259,10 @@ jobs:
     uses: ./.github/workflows/pest-browser.yml
     with:
       working-directory: tests/fixture-pest-browser-project
+
+  # The same browser branch on a Pest 5 project with pest-plugin-browser 5.
+  pest-browser-5:
+    name: Pest Browser on the Pest 5 Browser fixture project
+    uses: ./.github/workflows/pest-browser.yml
+    with:
+      working-directory: tests/fixture-pest5-browser-project
