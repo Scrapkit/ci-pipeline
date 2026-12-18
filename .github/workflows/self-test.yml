@@ -240,3 +240,14 @@ jobs:
       working-directory: tests/fixture-pest-project
       database: ${{ matrix.database }}
       database-version: ${{ matrix.database-version || '' }}
+
+  # End to end through the Pest Browser wrapper: the browser branch of
+  # _pest.yml (Node project setup, npm run build, the Playwright browser
+  # install) before Pest. The fixture has no Laravel: its one test serves the
+  # page the build wrote and opens it in Chromium. The database path is the
+  # same as Pest's above, so none here.
+  pest-browser:
+    name: Pest Browser on the Pest Browser fixture project
+    uses: ./.github/workflows/pest-browser.yml
+    with:
+      working-directory: tests/fixture-pest-browser-project

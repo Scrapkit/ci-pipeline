@@ -1,0 +1,12 @@
+{
+  "name": "ci-pipeline-pest-browser-fixture",
+  "description": "Minimal Pest browser project the self-test runs Pest Browser against.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.59.1"
+  }
+}

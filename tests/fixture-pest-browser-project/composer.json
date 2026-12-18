@@ -1,0 +1,17 @@
+{
+    "name": "scrapkit/ci-pipeline-pest-browser-fixture",
+    "description": "Minimal Pest browser project the self-test runs pest-browser.yml against: no Laravel, a page built by npm run build.",
+    "type": "project",
+    "require": {
+        "php": "^8.3"
+    },
+    "require-dev": {
+        "pestphp/pest": "^4.4.5",
+        "pestphp/pest-plugin-browser": "^4.3"
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    }
+}
