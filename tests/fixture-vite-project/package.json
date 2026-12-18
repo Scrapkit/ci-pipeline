@@ -1,0 +1,13 @@
+{
+  "name": "ci-pipeline-vite-fixture",
+  "description": "Minimal Laravel-like consumer project the self-test runs Vite Build against.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "types:check": "test -f resources/js/generated.js"
+  },
+  "devDependencies": {
+    "vite": "^8.0.0"
+  }
+}

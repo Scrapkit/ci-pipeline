@@ -168,6 +168,56 @@ jobs:
     with:
       working-directory: tests/fixture-node-project
 
+  # End to end, with the relative cache directory the fixture's rector.php
+  # sets: Rector Check anchors it at the project before actions/cache saves
+  # it. A wrong path would only warn there, so rector-cache checks the save.
+  rector-check:
+    name: Rector Check on the fixture project
+    uses: ./.github/workflows/rector-check.yml
+    with:
+      working-directory: tests/fixture-project
+      cache-directory: var/rector
+
+  rector-cache:
+    name: Rector cache saved by Rector Check
+    needs: rector-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      # The key ends in the run id; the cache list may lag the save a little.
+      - name: Assert this run's Rector cache was saved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUNNER: ${{ runner.os }}
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            size=$(gh cache list --key "$RUNNER-rector-" --limit 100 --json key,sizeInBytes \
+              --jq ".[] | select(.key | endswith(\"-$RUN_ID\")) | .sizeInBytes")
+            if [ -n "$size" ]; then
+              echo "saved: $size bytes"
+              test "$size" -gt 0
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::no Rector cache saved by run $RUN_ID"
+          exit 1
+
+  # End to end on a Laravel-like fixture (an artisan stand-in, no framework):
+  # the artisan file makes Vite Build set up the PHP project and its Laravel
+  # environment before the Node one, and the fixture's Vite plugin runs artisan
+  # during the build, as Wayfinder does. Its types:check fails unless the build
+  # ran first. The fixture declares no Node version, so the fallback applies.
+  vite-build:
+    name: Vite Build (Laravel) on the Vite fixture project
+    uses: ./.github/workflows/vite-build.yml
+    with:
+      working-directory: tests/fixture-vite-project
+
   # End to end through the Pest wrapper and the internal _pest.yml it calls:
   # the database job, the service built from its outputs, PHP project setup
   # and the DB_* variables, which the fixture's one test connects with. One

@@ -1,0 +1,35 @@
+#!/usr/bin/env php
+<?php
+
+// Stand-in for Laravel's artisan, so the self-test does not install the
+// framework. Like the real one it needs vendor/ (Composer dependencies set up)
+// and, to run a command, an APP_KEY in .env (the Laravel environment).
+// fixture:generate is what an artisan-based Vite plugin such as Wayfinder runs
+// during the build: it writes code the build and the type check read.
+
+require __DIR__.'/vendor/autoload.php';
+
+$command = $argv[1] ?? '';
+$env = __DIR__.'/.env';
+
+if ($command === 'key:generate') {
+    $contents = file_get_contents($env);
+    $key = 'base64:'.base64_encode(random_bytes(32));
+    file_put_contents($env, preg_replace('/^APP_KEY=.*$/m', 'APP_KEY='.$key, $contents));
+    echo "Application key set.\n";
+    exit(0);
+}
+
+if (! is_file($env) || ! preg_match('/^APP_KEY=base64:\S+$/m', file_get_contents($env))) {
+    fwrite(STDERR, "No application encryption key has been specified.\n");
+    exit(1);
+}
+
+if ($command === 'fixture:generate') {
+    file_put_contents(__DIR__.'/resources/js/generated.js', "export const generated = 'by artisan';\n");
+    echo "Generated resources/js/generated.js.\n";
+    exit(0);
+}
+
+fwrite(STDERR, "Command \"{$command}\" is not defined.\n");
+exit(1);
