@@ -1,36 +1,37 @@
-# Apre la GitHub Release per il tag che l'ha attivata, con le note prese dalla
-# sezione corrispondente del CHANGELOG.
+# Opens the GitHub Release for the tag that triggered it, with the notes taken
+# from that version's section of the CHANGELOG.
 #
 #   uses: Scrapkit/ci-pipeline/.github/workflows/github-release.yml@v2
 #
-# Il caller DEVE concedere `permissions: contents: write`: un reusable workflow
-# eredita i permessi di chi lo chiama e non può ampliarli.
+# The caller MUST grant `permissions: contents: write`: a reusable workflow
+# inherits its caller's permissions and cannot widen them.
 #
-# Un tag la cui versione non ha una sezione nel CHANGELOG fa fallire il job,
-# invece di pubblicare una release senza note.
+# A tag whose version has no section in the CHANGELOG fails the job, rather
+# than publishing a release with no notes.
 name: GitHub Release
 
 on:
   workflow_call:
     inputs:
       tag:
-        description: Tag da rilasciare. Vuoto = il ref che ha attivato il caller.
+        description: Tag to release. Empty means the ref that triggered the caller.
         type: string
         required: false
         default: ""
       changelog:
-        description: Percorso del CHANGELOG da cui estrarre le note.
+        description: Path to the changelog the notes are read from.
         type: string
         required: false
         default: "CHANGELOG.md"
       working-directory:
-        description: Directory su cui operare (contiene il CHANGELOG).
+        description: Directory to operate in (contains the changelog).
         type: string
         required: false
         default: "."
 
 jobs:
   release:
+    name: Create GitHub Release
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -42,9 +43,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # L'estrazione delle note vive in un'action di questo repo, presa al
-      # commit stesso da cui gira questo workflow (docs/adr/0001). Dopo il
-      # checkout del codice, che altrimenti la cancellerebbe.
+      # The notes are extracted by an action of this repository, taken at the
+      # very commit this workflow runs from (docs/adr/0001). After the code
+      # checkout, which would otherwise wipe it.
       - name: Checkout ci-pipeline
         uses: actions/checkout@v5
         with:
@@ -66,7 +67,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/ci-pipeline"
           mv .ci-pipeline "$RUNNER_TEMP/ci-pipeline"
 
-      - name: Estrai le note dal CHANGELOG
+      - name: Extract the notes from the CHANGELOG
         id: notes
         uses: ./../../_temp/ci-pipeline/.github/actions/changelog-notes
         with:
@@ -74,13 +75,13 @@ jobs:
           changelog: ${{ inputs.changelog }}
           tag: ${{ inputs.tag || github.ref_name }}
 
-      - name: Crea o aggiorna la release
+      - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
           NOTES: ${{ steps.notes.outputs.notes-file }}
         run: |
-          # Un tag con suffisso (v1.0.0-beta.1) è una prerelease.
+          # A tag with a suffix (v1.0.0-beta.1) is a prerelease.
           case "$TAG" in
             *-*) FLAG=--prerelease ;;
             *)   FLAG=--latest ;;

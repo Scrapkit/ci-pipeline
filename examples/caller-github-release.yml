@@ -1,18 +1,18 @@
-# .github/workflows/release.yml nel repo consumer.
+# .github/workflows/release.yml in the consumer repository.
 #
-# `v*.*.*` e non `v*`: un repo che pubblica anche un tag mobile di major (v1)
-# non deve provare a rilasciarlo — non ha una sezione nel CHANGELOG.
+# `v*.*.*`, not `v*`: a repository that also pushes a moving major tag (v1)
+# must not try to release it — it has no section in the CHANGELOG.
 #
-# `permissions: contents: write` va concesso qui: un reusable workflow eredita
-# i permessi del caller e non può ampliarli da solo.
+# `permissions: contents: write` must be granted here: a reusable workflow
+# inherits its caller's permissions and cannot widen them itself.
 name: Release
 
 on:
   push:
     tags:
       - "v*.*.*"
-  # Rilancia un tag il cui run è fallito, senza spostarlo. Scegli il tag come
-  # ref quando lanci il dispatch.
+  # Reruns a tag whose run failed, without moving it. Pick the tag as the ref
+  # when you start the dispatch.
   workflow_dispatch:
 
 permissions:

@@ -76,5 +76,6 @@ _Avoid_: DB service, test DB container
 
 **Default database version**:
 The image tag a test database runs on when the consumer project gives no
-`database-version`: one per engine, bumped by hand with a release.
+`database-version`: one per engine, bumped by hand with a release. Written
+out only in `test-database.sh` and the README's Test database table.
 _Avoid_: latest, fallback database

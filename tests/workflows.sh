@@ -33,7 +33,9 @@
 #
 # The PHP floor is written out only in resolve-php.sh (FLOOR) and the README's
 # "PHP version" section: workflows (self-tests aside), examples and the rest of
-# the README refer to it as "the PHP floor".
+# the README refer to it as "the PHP floor". Likewise the default database
+# tags: only in test-database.sh and the README's "Test database" table, which
+# must agree with it.
 #
 # Every workflow that uses the shared actions checks ci-pipeline out at its
 # own commit and moves it out of the workspace with the two steps below, word
@@ -245,6 +247,34 @@ else
   in_section 1 | floor_text | grep -qE "$floor_re" || { echo "FAIL the README's PHP version section does not state the floor ($floor)"; floor_fail=1; }
   if [ "$floor_fail" -eq 0 ]; then
     echo "ok   floor $floor written out only in resolve-php.sh and the README's PHP version section"
+  else
+    fail=1
+  fi
+fi
+
+# The default database tags, written out in one place: test-database.sh and the
+# README's "Test database" table, which must give the same tags.
+defaults=$(awk '/^  [a-z]+\)$/{e=$1; sub(/\)$/, "", e)} /^    default=/{d=$1; sub(/^default=/, "", d); sub(/;$/, "", d); print e, d}' ../actions/test-database/test-database.sh)
+if [ "$(wc -l <<<"$defaults")" -ne 3 ]; then
+  echo "FAIL expected 3 default tags in test-database.sh, found: ${defaults:-none}"
+  fail=1
+else
+  db_fail=0
+  # in_db_section <0|1>: the README's "Test database" section (1) or the rest (0).
+  in_db_section() { awk -v want="$1" '/^#+ /{s=($0=="#### Test database")} s==want' ../../README.md; }
+  while read -r engine tag; do
+    # The engine, up to four non-alphanumerics, then the tag not followed by
+    # more of a version ("mariadb 11", "mariadb:11", "mariadb (`11`)", not "11.4").
+    re="${engine}[^a-z0-9]{0,4}${tag//./\\.}([^.0-9]|\\.([^0-9]|\$)|\$)"
+    for f in $(ls *.yml | grep -v '^self-test') ../../examples/*.yml; do
+      floor_text <"$f" | grep -qE "$re" && { echo "FAIL ${f#../../} writes the default $engine tag ($tag) out"; db_fail=1; }
+    done
+    in_db_section 0 | floor_text | grep -qE "$re" && { echo "FAIL README.md writes the default $engine tag ($tag) out of its Test database section"; db_fail=1; }
+    readme_tag=$(in_db_section 1 | sed -nE "s/^\| \`$engine\` +\| \`[a-z]+\` \(\`([^\`]+)\`.*/\1/p")
+    [ "$readme_tag" = "$tag" ] || { echo "FAIL the README's Test database table gives $engine \"$readme_tag\", test-database.sh \"$tag\""; db_fail=1; }
+  done <<<"$defaults"
+  if [ "$db_fail" -eq 0 ]; then
+    echo "ok   default database tags ($(paste -sd, <<<"$defaults")) written out only in test-database.sh and the README's Test database table"
   else
     fail=1
   fi
