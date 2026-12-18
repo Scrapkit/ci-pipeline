@@ -336,11 +336,11 @@ jobs:
     uses: Scrapkit/ci-pipeline/.github/workflows/rector-check.yml@v2
 ```
 
-The project just needs its own Rector setup — `rector/rector` **2.0.10 or later** in
-`require-dev` (the first release with `--output-format=github`), plus a `rector.php`.
-The workflow runs `composer install` and `vendor/bin/rector process --dry-run` for you
-(check-only: it fails when Rector would change something, and reports each file as a
-PR annotation). Apply the changes locally with `vendor/bin/rector`.
+The project just needs its own Rector setup — `rector/rector` **2** in `require-dev`,
+plus a `rector.php`. The workflow runs `composer install` and
+`vendor/bin/rector process --dry-run` for you (check-only: it fails when Rector would
+change something, and prints the diff of each file in the job log). Apply the changes
+locally with `vendor/bin/rector`.
 
 Rector's cache is kept between runs, so a run only re-parses the files that changed.
 The workflow caches the directory Rector uses when `rector.php` says nothing
