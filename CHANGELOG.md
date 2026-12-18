@@ -5,6 +5,19 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **The default database tags are written out in one place.** The
+  `database-version` input descriptions of Pest and Pest Browser now point to
+  the README's Test database section, the only place that gives them (mariadb
+  11, mysql 9.7, postgres 18). Behaviour is unchanged.
+- **GitHub Release is in English, and its job has a name.** Comments, input
+  descriptions and step names were in Italian. The check is now
+  `<your job> / Create GitHub Release` instead of `<your job> / release`: if a
+  branch protection rule requires it, require the new name.
+
 ## [2.4.2] - 2026-12-18
 
 ### Fixed

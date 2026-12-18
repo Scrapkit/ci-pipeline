@@ -529,6 +529,9 @@ left out of the notes. **A section with no content fails the job** too. A tag ca
 release. Re-running on a tag that already has a Release updates it in place, so
 the `workflow_dispatch` retry is safe.
 
+The check shows up as `<your job> / Create GitHub Release` (before 2.4.3,
+`<your job> / release`).
+
 Two things the caller owns:
 
 - **`permissions: contents: write`.** A reusable workflow inherits the caller's

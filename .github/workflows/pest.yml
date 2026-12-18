@@ -24,7 +24,7 @@ on:
         required: false
         default: "none"
       database-version:
-        description: Image tag of the database (e.g. "11.4", "8.4", "17"). Empty for the engine's default (mariadb 11, mysql 9.7, postgres 18); must be empty when database is "none".
+        description: Image tag of the database (e.g. "11.4", "8.4", "17"). Empty for the engine's default tag, listed in the README's Test database section; must be empty when database is "none".
         type: string
         required: false
         default: ""
