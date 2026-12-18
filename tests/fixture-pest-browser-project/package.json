@@ -1,0 +1,13 @@
+{
+  "name": "ci-pipeline-pest-browser-fixture",
+  "description": "Minimal Pest browser project the self-test runs Pest Browser against.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.js"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  },
+  "//": "playwright stays on 1.65.2: 1.66.0 stops run-server when its stdin closes, which pest-plugin-browser does (pestphp/pest-plugin-browser#348, #350; README, Pest Browser known issue). Unpin once the plugin ships the fix."
+}
