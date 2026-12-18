@@ -10,6 +10,12 @@ A Scrapkit repository that calls one of these workflows and owns the tool's conf
 dependencies.
 _Avoid_: client, caller repo, downstream
 
+**Laravel app**:
+A consumer project with an `artisan` file in its working directory; nothing else
+(`composer.json`, `laravel/framework`) is looked at. The workflows give it what booting
+the app needs: its Laravel environment, and PHP for Vite Build.
+_Avoid_: Laravel project (when it means the detection), framework detection
+
 **Check workflow**:
 A workflow that runs a tool able to fix code, only in verify mode: it fails if the tool
 would change something and never writes to the consumer project (Pint Check, Prettier
@@ -41,9 +47,8 @@ its Laravel environment.
 _Avoid_: PHP install, environment setup
 
 **Laravel environment**:
-The `.env` with a generated `APP_KEY` that a consumer project that is a Laravel app
-(it has `artisan`) gets from its `.env.example` when it has no `.env`, so the app
-boots on the runner.
+The `.env` with a generated `APP_KEY` that a Laravel app gets from its `.env.example`
+when it has no `.env`, so the app boots on the runner.
 _Avoid_: env file setup, dotenv
 
 ## Node version

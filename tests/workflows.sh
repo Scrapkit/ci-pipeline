@@ -37,6 +37,10 @@
 # tags: only in test-database.sh and the README's "Test database" table, which
 # must agree with it.
 #
+# A Laravel app is one test, `[ -f artisan ]` (CONTEXT.md): laravel-env.sh and
+# vite-build.yml make it, nothing else under .github looks for artisan another
+# way, and vite-build sets PHP up only when its test found one.
+#
 # Every workflow that uses the shared actions checks ci-pipeline out at its
 # own commit and moves it out of the workspace with the two steps below, word
 # for word, and uses the actions from there (docs/adr/0001).
@@ -278,6 +282,22 @@ else
   else
     fail=1
   fi
+fi
+
+# The Laravel app test, the same in both places that make it.
+laravel_problems=()
+for f in ../actions/setup-php-project/laravel-env.sh vite-build.yml; do
+  grep -qF '[ -f artisan ]' "$f" || laravel_problems+=("${f#../} does not test [ -f artisan ]")
+done
+others=$(grep -rlE '(-[a-z]|exists|is_file)[ (]*.?artisan' .. | grep -vxE '\.\./actions/setup-php-project/laravel-env\.sh|\./vite-build\.yml|\.\./workflows/vite-build\.yml' || true)
+[ -z "$others" ] || laravel_problems+=("artisan tested also in $(echo $others)")
+# vite-build: the Detect Laravel step is the test, and the PHP setup waits for it.
+awk '/- name: Set up PHP project/{getline; print; exit}' vite-build.yml | grep -qx "        if: steps.laravel.outputs.detected == 'true'" || laravel_problems+=("vite-build.yml sets PHP up without the Laravel app test")
+if [ ${#laravel_problems[@]} -eq 0 ]; then
+  echo "ok   Laravel app test ([ -f artisan ]) only in laravel-env.sh and vite-build.yml"
+else
+  echo "FAIL Laravel app test: $(IFS=';'; echo "${laravel_problems[*]}")"
+  fail=1
 fi
 
 exit "$fail"
