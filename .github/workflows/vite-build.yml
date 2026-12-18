@@ -57,7 +57,8 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
         run: |
           set -euo pipefail
-          # Laravel projects need PHP available so artisan-based Vite plugins work.
+          # A Laravel app (an artisan file; CONTEXT.md, the same test as
+          # laravel-env.sh) needs PHP so artisan-based Vite plugins work.
           if [ -f artisan ]; then
             echo "detected=true" >> "$GITHUB_OUTPUT"
           else

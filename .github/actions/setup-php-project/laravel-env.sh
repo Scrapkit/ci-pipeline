@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The Laravel environment step of setup-php-project: gives a Laravel app (an
-# `artisan` file) a .env with an APP_KEY, which the runner never has, by
+# `artisan` file; CONTEXT.md, the same test as vite-build.yml) a .env with an APP_KEY, which the runner never has, by
 # copying .env.example and running `artisan key:generate`. Run from the project
 # directory, after `composer install`.
 #
