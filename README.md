@@ -476,6 +476,14 @@ must not mock Vite), installs Chromium via Playwright and runs
 Chromium is the only browser installed (Pest's default; keeps the job fast).
 Run other browsers locally with `vendor/bin/pest tests/Browser --browser firefox`.
 
+> **Known issue: keep `playwright` below 1.66.** Playwright 1.66.0 stops its
+> server when the server's input closes, and `pestphp/pest-plugin-browser` (4.3.1
+> and 5.3.0 included) starts it that way, so every browser test fails with
+> `Connection to '127.0.0.1:…' failed` (or "is not running or has stopped
+> unexpectedly" without `--parallel`). Until the plugin ships the fix
+> ([pestphp/pest-plugin-browser#350](https://github.com/pestphp/pest-plugin-browser/pull/350)),
+> pin it in `package.json`, for example `"playwright": "~1.65.2"`.
+
 The checks show up as `<your job> / Pest Browser / Run Pest Browser Tests` and
 `<your job> / Pest Browser / Resolve test database` (before 2.3.0 they had no
 `Pest Browser` level): if a branch protection rule requires them, require these

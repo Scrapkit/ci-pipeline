@@ -7,6 +7,7 @@
     "build": "node build.js"
   },
   "devDependencies": {
-    "playwright": "^1.59.1"
-  }
+    "playwright": "1.65.2"
+  },
+  "//": "playwright stays on 1.65.2: 1.66.0 stops run-server when its stdin closes, which pest-plugin-browser does (pestphp/pest-plugin-browser#348, #350; README, Pest Browser known issue). Unpin once the plugin ships the fix."
 }
