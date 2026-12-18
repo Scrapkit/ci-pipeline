@@ -94,12 +94,15 @@ and move steps went from thirteen copies to six.
   long, even with no database (it also checks the inputs); for private consumer
   projects GitHub bills it as a minute. The service's port list goes through
   `fromJSON`, because GitHub rejects an empty port entry even for a service it
-  skips.
+  skips. The self-test runs `pest.yml` on a fixture project with each engine,
+  and with none, so `_pest.yml`'s database job and service are tested where
+  they are, not through a copy.
 - `tests/workflows.sh`, run by `self-test.yml`, fails if a workflow that sets up PHP
   or Node, or the GitHub Release workflow, stops using its action this way, if its
   checkout and move steps differ from the shared ones, if it removes `.ci-pipeline`
   or uses an action from it, if a Node workflow sets Node up or installs npm
-  packages itself, or if a test database workflow's database job or service differs
-  from the shared ones, or if a public workflow that calls an internal one
+  packages itself, or if the test database workflow (`_pest.yml`) stops
+  describing its database through the shared action or building its service
+  from that job's outputs, or if a public workflow that calls an internal one
   (`_*.yml`) runs steps or sets something up itself, or leaves one of its
   inputs unused.

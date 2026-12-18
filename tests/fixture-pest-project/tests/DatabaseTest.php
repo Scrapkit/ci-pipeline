@@ -1,16 +1,30 @@
 <?php
 
-// The self-test runs pest.yml on this project with database "mariadb": the
-// DB_* variables must point at the service the workflow started.
+// The self-test runs pest.yml on this project once per database (none,
+// mariadb, mysql, postgres): the DB_* variables must point at the service the
+// workflow started, or be absent when there is none.
 test('the test database answers', function () {
     $connection = getenv('DB_CONNECTION');
-    expect($connection)->toBe('mariadb');
+
+    if ($connection === false) {
+        foreach (['DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD'] as $name) {
+            expect(getenv($name))->toBeFalse();
+        }
+
+        return;
+    }
+
+    $driver = match ($connection) {
+        'mariadb', 'mysql' => 'mysql',
+        'pgsql' => 'pgsql',
+    };
 
     $pdo = new PDO(
-        sprintf('mysql:host=%s;port=%s;dbname=%s', getenv('DB_HOST'), getenv('DB_PORT'), getenv('DB_DATABASE')),
+        sprintf('%s:host=%s;port=%s;dbname=%s', $driver, getenv('DB_HOST'), getenv('DB_PORT'), getenv('DB_DATABASE')),
         getenv('DB_USERNAME'),
         getenv('DB_PASSWORD') ?: null,
     );
 
-    expect((int) $pdo->query('SELECT 1')->fetchColumn())->toBe(1);
+    expect(getenv('DB_DATABASE'))->toBe('testing')
+        ->and((int) $pdo->query('SELECT 1')->fetchColumn())->toBe(1);
 });
