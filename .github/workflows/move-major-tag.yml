@@ -1,0 +1,64 @@
+name: Move major tag
+
+# Moves this repository's major tag (v2) to one of its releases (v2.5.0): from
+# then on, every consumer project on @v2 runs that release. Started by hand,
+# once the release's own run is green. Giving an earlier release of the same
+# major takes the tag back to it.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to move the major tag to, e.g. v2.5.0.
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: move-major-tag
+
+jobs:
+  move:
+    name: Move the major tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Move the major tag to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! [[ "$TAG" =~ ^(v[0-9]+)\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::tag must be a release like v2.5.0, got \"$TAG\""
+            exit 1
+          fi
+          major=${BASH_REMATCH[1]}
+
+          # A release, not just a tag: its notes were found in the CHANGELOG.
+          if ! state=$(gh release view "$TAG" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease'); then
+            echo "::error::$TAG has no release"
+            exit 1
+          fi
+          if [ "$state" != false ]; then
+            echo "::error::$TAG is a draft or a prerelease"
+            exit 1
+          fi
+
+          commit=$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha)
+          object=$(gh api "repos/$GH_REPO/git/tags" -f tag="$major" -f message="$major (major moving tag)" \
+            -f object="$commit" -f type=commit --jq .sha)
+          # Updated in place, never deleted: @v2 resolves at every moment. A new
+          # major has no tag yet.
+          if [ -n "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$major" --jq ".[] | select(.ref == \"refs/tags/$major\") | .ref")" ]; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$major" -f sha="$object" -F force=true --silent
+          else
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$major" -f sha="$object" --silent
+          fi
+
+          moved=$(gh api "repos/$GH_REPO/commits/tags/$major" --jq .sha)
+          if [ "$moved" != "$commit" ]; then
+            echo "::error::$major is at $moved, not at $TAG ($commit)"
+            exit 1
+          fi
+          echo "$major is now at $TAG ($commit)" | tee -a "$GITHUB_STEP_SUMMARY"
