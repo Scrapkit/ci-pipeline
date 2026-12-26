@@ -45,7 +45,7 @@ jobs:
             exit 1
           fi
 
-          commit=$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha)
+          commit=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)
           object=$(gh api "repos/$GH_REPO/git/tags" -f tag="$major" -f message="$major (major moving tag)" \
             -f object="$commit" -f type=commit --jq .sha)
           # Updated in place, never deleted: @v2 resolves at every moment. A new
@@ -56,7 +56,7 @@ jobs:
             gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$major" -f sha="$object" --silent
           fi
 
-          moved=$(gh api "repos/$GH_REPO/commits/tags/$major" --jq .sha)
+          moved=$(gh api "repos/$GH_REPO/commits/refs/tags/$major" --jq .sha)
           if [ "$moved" != "$commit" ]; then
             echo "::error::$major is at $moved, not at $TAG ($commit)"
             exit 1
