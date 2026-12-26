@@ -1,0 +1,14 @@
+# Copied as is from examples/caller-composer-audit.yml in Scrapkit/ci-pipeline,
+# where this file's name, triggers and version are decided. Only the inputs
+# under `with:` belong to this project.
+# No path filter: an advisory can appear while composer.json stays the same.
+name: Audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  composer-audit:
+    uses: Scrapkit/ci-pipeline/.github/workflows/composer-audit.yml@v2

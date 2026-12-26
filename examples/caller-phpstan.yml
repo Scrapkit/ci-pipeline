@@ -1,29 +1,20 @@
-# Example caller workflow.
-#
-# Copy this into a consumer project as `.github/workflows/phpstan.yml`.
-# It invokes the reusable PHPStan workflow from Scrapkit/ci-pipeline.
-#
-# The project just needs its own PHPStan setup (phpstan/phpstan — or larastan —
-# in its require-dev, and a phpstan.neon). This workflow runs `composer install`
-# and `vendor/bin/phpstan analyse` for you.
-name: Static Analysis
+# Copied as is from examples/caller-phpstan.yml in Scrapkit/ci-pipeline,
+# where this file's name, triggers and version are decided. Only the inputs
+# under `with:` belong to this project.
+name: PHPStan
 
 on:
-  pull_request:
-    paths:
+  push:
+    branches: [main]
+    paths: &paths
       - "**/*.php"
       - "composer.json"
       - "composer.lock"
-      - "phpstan.neon*"
+      - "phpstan*.neon*"
       - ".github/workflows/phpstan.yml"
+  pull_request:
+    paths: *paths
 
 jobs:
   phpstan:
     uses: Scrapkit/ci-pipeline/.github/workflows/phpstan.yml@v2
-    # with:
-      # All inputs are optional: uncomment `with:` and the ones you need.
-      # The PHP version is auto-detected from the project (composer.json
-      # config.platform.php, else require.php) and never goes below the PHP
-      # floor; when it declares none, the workflows' own fallback applies (see
-      # the README). Uncomment to pick another fallback:
-      # php-version: "8.5"

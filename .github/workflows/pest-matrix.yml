@@ -1,0 +1,95 @@
+name: Pest Matrix
+
+# Reusable workflow: runs a Laravel package's Pest suite on every combination
+# of operating system, PHP, Laravel and dependency stability it supports. An
+# app, which runs on one PHP and one Laravel, calls pest.yml instead. Call it
+# from a consumer repo with:
+#   uses: Scrapkit/ci-pipeline/.github/workflows/pest-matrix.yml@v2
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory to test (contains composer.json).
+        type: string
+        required: false
+        default: "."
+      php:
+        description: JSON list of the PHP versions to test on.
+        type: string
+        required: false
+        default: '["8.5", "8.4", "8.3"]'
+      laravel:
+        description: JSON list of the Laravel versions to test on, each as "<major>.*".
+        type: string
+        required: false
+        default: '["13.*", "12.*"]'
+      os:
+        description: JSON list of the GitHub-hosted runners to test on.
+        type: string
+        required: false
+        default: '["ubuntu-latest", "windows-latest"]'
+      stability:
+        description: JSON list of the Composer stabilities to test on (prefer-lowest, prefer-stable).
+        type: string
+        required: false
+        default: '["prefer-lowest", "prefer-stable"]'
+
+# Checks are named "<your job> / PHP 8.4 - Laravel 13.* - prefer-stable - ubuntu-latest".
+#
+# The one workflow that sets PHP up itself: the matrix picks the PHP version
+# and the dependencies, while setup-php-project resolves the one version the
+# project declares and installs its lock file.
+jobs:
+  test:
+    name: PHP ${{ matrix.php }} - Laravel ${{ matrix.laravel }} - ${{ matrix.stability }} - ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        os: ${{ fromJSON(inputs.os) }}
+        php: ${{ fromJSON(inputs.php) }}
+        laravel: ${{ fromJSON(inputs.laravel) }}
+        stability: ${{ fromJSON(inputs.stability) }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick, fileinfo
+          coverage: none
+
+      # Testbench's major is always Laravel's minus two (Laravel 13 -> 11).
+      # `--with` narrows the package's own constraints, where `composer require`
+      # would replace them: prefer-lowest never goes below what it declares.
+      - name: Install dependencies
+        env:
+          LARAVEL: ${{ matrix.laravel }}
+          STABILITY: ${{ matrix.stability }}
+        run: |
+          if ! [[ "$LARAVEL" =~ ^([0-9]+)\.\*$ ]]; then
+            echo "::error::laravel must list versions as \"<major>.*\", got \"$LARAVEL\""
+            exit 1
+          fi
+          testbench="$((BASH_REMATCH[1] - 2)).*"
+          case "$STABILITY" in
+            prefer-lowest | prefer-stable) ;;
+            *) echo "::error::stability must be prefer-lowest or prefer-stable, got \"$STABILITY\""; exit 1 ;;
+          esac
+          composer update "--$STABILITY" --prefer-dist --no-interaction --no-progress \
+            --with "laravel/framework:$LARAVEL" --with "orchestra/testbench:$testbench"
+
+      - name: List installed dependencies
+        run: composer show --direct
+
+      - name: Run Pest
+        run: vendor/bin/pest --ci

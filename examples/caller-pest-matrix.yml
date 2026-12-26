@@ -1,0 +1,20 @@
+# Copied as is from examples/caller-pest-matrix.yml in Scrapkit/ci-pipeline,
+# where this file's name, triggers and version are decided. Only the inputs
+# under `with:` belong to this project.
+name: Pest
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "**/*.php"
+      - "composer.json"
+      - "composer.lock"
+      - "phpunit.xml*"
+      - ".github/workflows/pest.yml"
+  pull_request:
+    paths: *paths
+
+jobs:
+  pest:
+    uses: Scrapkit/ci-pipeline/.github/workflows/pest-matrix.yml@v2

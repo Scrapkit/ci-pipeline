@@ -1,10 +1,9 @@
-# .github/workflows/release.yml in the consumer repository.
+# Copied as is from examples/caller-github-release.yml in Scrapkit/ci-pipeline,
+# where this file's name, triggers and version are decided. Only the inputs
+# under `with:` belong to this project.
 #
 # `v*.*.*`, not `v*`: a repository that also pushes a moving major tag (v1)
-# must not try to release it — it has no section in the CHANGELOG.
-#
-# `permissions: contents: write` must be granted here: a reusable workflow
-# inherits its caller's permissions and cannot widen them itself.
+# must not try to release it, since it has no section in the CHANGELOG.
 name: Release
 
 on:
@@ -15,6 +14,7 @@ on:
   # when you start the dispatch.
   workflow_dispatch:
 
+# A reusable workflow can't widen the permissions its caller grants.
 permissions:
   contents: write
 

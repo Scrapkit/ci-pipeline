@@ -1,16 +1,12 @@
-# Example caller workflow.
-#
-# Copy this into a consumer project as `.github/workflows/tests.yml`.
-# It invokes the reusable Vitest workflow from Scrapkit/ci-pipeline.
-#
-# The project just needs its own Vitest setup (vitest in its devDependencies,
-# plus an optional vitest.config.ts). This workflow runs `npm ci` and
-# `npx vitest run` for you.
-name: Tests
+# Copied as is from examples/caller-vitest.yml in Scrapkit/ci-pipeline,
+# where this file's name, triggers and version are decided. Only the inputs
+# under `with:` belong to this project.
+name: Vitest
 
 on:
-  pull_request:
-    paths:
+  push:
+    branches: [main]
+    paths: &paths
       - "**/*.js"
       - "**/*.jsx"
       - "**/*.ts"
@@ -18,14 +14,10 @@ on:
       - "package.json"
       - "package-lock.json"
       - "vitest.config.*"
-      - ".github/workflows/tests.yml"
+      - ".github/workflows/vitest.yml"
+  pull_request:
+    paths: *paths
 
 jobs:
   vitest:
     uses: Scrapkit/ci-pipeline/.github/workflows/vitest.yml@v2
-    # with:
-      # All inputs are optional: uncomment `with:` and the ones you need.
-      # The Node version is auto-detected from the project (.nvmrc / .node-
-      # version / package.json); when it declares none, the workflows' own
-      # fallback applies (see the README). Uncomment to pick another fallback:
-      # node-version: "24"
