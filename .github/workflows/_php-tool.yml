@@ -1,10 +1,10 @@
 name: PHP tool (internal)
 
-# Internal: called only by phpstan.yml and pint-check.yml, which are the public
-# interface. Not meant to be called directly: its inputs may change in any
-# release. One copy of the job that sets a PHP project up and runs a tool on
-# it; each caller says which command to run. A local `uses:` in a called
-# workflow resolves at that workflow's own commit, and so does
+# Internal: called only by phpstan.yml, pint-check.yml and composer-audit.yml,
+# which are the public interface. Not meant to be called directly: its inputs
+# may change in any release. One copy of the job that sets a PHP project up and
+# runs a tool on it; each caller says which command to run. A local `uses:` in
+# a called workflow resolves at that workflow's own commit, and so does
 # `job.workflow_sha` here (docs/adr/0001).
 on:
   workflow_call:

@@ -6,9 +6,9 @@ name: Self-test
 on:
   push:
     branches: [main]
-    paths: [".github/**", "tests/**"]
+    paths: [".github/**", "tests/**", "examples/**"]
   pull_request:
-    paths: [".github/**", "tests/**"]
+    paths: [".github/**", "tests/**", "examples/**"]
 
 concurrency:
   group: self-test-${{ github.ref }}
@@ -46,6 +46,9 @@ jobs:
 
       - name: Check the workflows use the shared actions
         run: tests/workflows.sh
+
+      - name: Check the caller examples and their catalog
+        run: tests/catalog.sh
 
   setup-php-project:
     name: PHP project setup
@@ -266,3 +269,13 @@ jobs:
     uses: ./.github/workflows/pest-browser.yml
     with:
       working-directory: tests/fixture-pest5-browser-project
+
+  # End to end on a minimal Laravel package, whose one test boots it through
+  # Testbench: both Laravel majors (so both Testbench ones), both runners and
+  # both stabilities, on one PHP version.
+  pest-matrix:
+    name: Pest Matrix on the package fixture project
+    uses: ./.github/workflows/pest-matrix.yml
+    with:
+      working-directory: tests/fixture-package-project
+      php: '["8.4"]'

@@ -12,11 +12,13 @@ workflows just _run_ it.
 | JS ESLint      | [`.github/workflows/js-eslint.yml`](.github/workflows/js-eslint.yml)             | Installs deps and runs ESLint against a JS/TS project (`workflow_call`).                          |
 | Vitest         | [`.github/workflows/vitest.yml`](.github/workflows/vitest.yml)                   | Installs deps and runs Vitest tests against a JS/TS project (`workflow_call`).                    |
 | Pest           | [`.github/workflows/pest.yml`](.github/workflows/pest.yml)                       | Installs deps and runs the Pest test suite against a PHP project (`workflow_call`).               |
+| Pest Matrix    | [`.github/workflows/pest-matrix.yml`](.github/workflows/pest-matrix.yml)         | Runs a Laravel package's Pest suite on every OS, PHP, Laravel and stability it supports (`workflow_call`). |
 | Playwright     | [`.github/workflows/playwright.yml`](.github/workflows/playwright.yml)           | Installs deps + browsers and runs Playwright E2E tests against a JS/TS project (`workflow_call`). |
 | Prettier Check | [`.github/workflows/prettier-check.yml`](.github/workflows/prettier-check.yml)   | Installs deps and runs `prettier --check` against the project (`workflow_call`).                  |
 | Pint Check     | [`.github/workflows/pint-check.yml`](.github/workflows/pint-check.yml)           | Installs deps and runs Laravel Pint in `--test` mode against a PHP project (`workflow_call`).      |
 | Rector Check   | [`.github/workflows/rector-check.yml`](.github/workflows/rector-check.yml)       | Installs deps and runs Rector in `--dry-run` mode against a PHP project (`workflow_call`).         |
 | PHPStan        | [`.github/workflows/phpstan.yml`](.github/workflows/phpstan.yml)                 | Installs Composer deps and runs PHPStan against a PHP project (`workflow_call`).                  |
+| Composer Audit | [`.github/workflows/composer-audit.yml`](.github/workflows/composer-audit.yml)   | Installs Composer deps and runs `composer audit` against a PHP project (`workflow_call`).         |
 | Vite Build     | [`.github/workflows/vite-build.yml`](.github/workflows/vite-build.yml)           | Installs deps and runs the production Vite build + type check (`workflow_call`).                  |
 | Pest Browser   | [`.github/workflows/pest-browser.yml`](.github/workflows/pest-browser.yml)       | Installs PHP + Node deps, builds assets, installs Chromium and runs a Pest v4 or v5 browser suite (`workflow_call`). |
 | GitHub Release | [`.github/workflows/github-release.yml`](.github/workflows/github-release.yml)   | Opens the GitHub Release for the pushed tag, with the notes taken from the CHANGELOG (`workflow_call`).        |
@@ -25,11 +27,37 @@ Reference a workflow by its moving major tag (`@v2`); pin an exact release
 (`@v2.0.0`) only when you need to hold one back.
 
 Some workflows run their jobs through an internal workflow, shared with others of
-their family: Pest and Pest Browser through `_pest.yml`, PHPStan and Pint Check
-through `_php-tool.yml`, ESLint, Prettier Check, Vitest and Playwright through
+their family: Pest and Pest Browser through `_pest.yml`, PHPStan, Pint Check and
+Composer Audit through `_php-tool.yml`, ESLint, Prettier Check, Vitest and Playwright through
 `_node-tool.yml`. Call the public workflow, never a file whose name starts with
 `_`: its inputs may change in any release. Their checks have one more level,
 named after the public workflow, e.g. `<your job> / ESLint / Run ESLint`.
+
+## Caller workflows and their catalog
+
+The files in [`examples/`](examples) are the standard caller workflows: a consumer
+project copies them as they are, one file per tool, and adds only the inputs it needs
+under `with:`. They run on pushes to `main` and on pull requests, when a file that
+matters to the tool changes.
+
+[`examples/catalog.json`](examples/catalog.json) says which project needs which. The
+`/engineering-kit:add-ci-workflows` skill of
+[`Scrapkit/engineering-kit`](https://github.com/Scrapkit/engineering-kit) reads it, at
+the latest major tag, to add the missing callers and align the existing ones. Each
+entry has:
+
+| Field | Meaning |
+| --- | --- |
+| `workflow` | The reusable workflow. |
+| `example` | The caller to copy. |
+| `target` | Its file name in the project's `.github/workflows/`. When two entries share one, the first whose condition holds takes it. |
+| `when` | The condition; every key given must hold. `composerAny`, `composerAll`, `npmAny`: direct dependencies, dev ones included. `npmScripts`: scripts of `package.json`. `files`, `filesNone`: files present, absent. `versionTags`: the repository has `vX.Y.Z` tags. |
+| `inputs` | The inputs that belong to the project and survive an alignment. Any other goes back to the workflow's default. |
+| `expectedFor` | `php` or `node`: the tool is part of the standard for projects with a `composer.json` or a `package.json`, so its absence is worth reporting. |
+| `notes` | How to choose the inputs. |
+
+A new public workflow needs its example and its entry here: `tests/catalog.sh` fails
+without them.
 
 ## Runners
 
@@ -44,8 +72,8 @@ workspace" step, with an error that says so.
 
 ## PHP version
 
-Every workflow that sets up PHP (Pint Check, Rector Check, PHPStan, Pest, Pest
-Browser, Vite Build for Laravel projects) picks the version the same way:
+Every workflow that sets up PHP (Pint Check, Rector Check, PHPStan, Composer Audit,
+Pest, Pest Browser, Vite Build for Laravel projects), except Pest Matrix, picks the version the same way:
 
 1. **Declared PHP version** — `composer.json#config.platform.php` if set, else the
    lowest version of the newest branch `require.php` allows. `^8.3 || ^8.5` gives
@@ -56,6 +84,9 @@ Browser, Vite Build for Laravel projects) picks the version the same way:
 3. **PHP floor** — nothing runs below **8.3**: a lower version is raised to it, with
    a warning annotation on the run. The floor moves only with a new major (`v3`, …),
    never under a pinned major.
+
+An app that runs on one server declares the server's version as
+`config.platform.php`, and its CI follows it.
 
 A project that has to stay on an older PHP stays on `@v1`. The logic lives in
 [`.github/actions/setup-php-project`](.github/actions/setup-php-project), which also
@@ -86,27 +117,8 @@ through its npm cache, and the project's dependencies with `npm ci` (a
 
 ## Using the ESLint workflow
 
-In a consumer project, add `.github/workflows/lint.yml` (see
-[`examples/caller-eslint.yml`](examples/caller-eslint.yml)):
-
-```yaml
-name: Lint
-
-on:
-  pull_request:
-    paths:
-      [
-        "**/*.{js,jsx,ts,tsx}",
-        "package.json",
-        "package-lock.json",
-      ]
-
-jobs:
-  eslint:
-    uses: Scrapkit/ci-pipeline/.github/workflows/js-eslint.yml@v2
-    with:
-      max-warnings: "0"
-```
+In a consumer project, copy [`examples/caller-eslint.yml`](examples/caller-eslint.yml) to
+`.github/workflows/lint.yml`.
 
 The project just needs its own ESLint setup — `eslint` and its config/plugins in
 `devDependencies`, plus an `eslint.config.js`. The workflow runs `npm ci` and
@@ -122,26 +134,8 @@ The project just needs its own ESLint setup — `eslint` and its config/plugins 
 
 ## Using the Vitest workflow
 
-In a consumer project, add `.github/workflows/tests.yml` (see
-[`examples/caller-vitest.yml`](examples/caller-vitest.yml)):
-
-```yaml
-name: Tests
-
-on:
-  pull_request:
-    paths:
-      [
-        "**/*.{js,jsx,ts,tsx}",
-        "package.json",
-        "package-lock.json",
-        "vitest.config.*",
-      ]
-
-jobs:
-  vitest:
-    uses: Scrapkit/ci-pipeline/.github/workflows/vitest.yml@v2
-```
+In a consumer project, copy [`examples/caller-vitest.yml`](examples/caller-vitest.yml) to
+`.github/workflows/vitest.yml`.
 
 The project just needs its own Vitest setup — `vitest` in `devDependencies`, plus an
 optional `vitest.config.ts`. The workflow runs `npm ci` and `npx vitest run` for you.
@@ -155,26 +149,8 @@ optional `vitest.config.ts`. The workflow runs `npm ci` and `npx vitest run` for
 
 ## Using the Pest workflow
 
-In a consumer project, add `.github/workflows/tests.yml` (see
-[`examples/caller-pest.yml`](examples/caller-pest.yml)):
-
-```yaml
-name: Tests
-
-on:
-  pull_request:
-    paths:
-      [
-        "**/*.php",
-        "composer.json",
-        "composer.lock",
-        "phpunit.xml",
-      ]
-
-jobs:
-  pest:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@v2
-```
+In a consumer project, copy [`examples/caller-pest.yml`](examples/caller-pest.yml) to
+`.github/workflows/pest.yml`.
 
 The project just needs its own Pest setup — `pestphp/pest` (v4 or v5) in
 `require-dev`, plus its `tests/Pest.php` / `phpunit.xml`. Pest 5 needs PHP 8.4,
@@ -223,29 +199,43 @@ level): if a branch protection rule requires them, require these names.
 | `database`          | `none`  | `mariadb`, `mysql` or `postgres` to start that service with a `testing` database (see [Test database](#test-database)). |
 | `database-version`  | (empty) | Image tag of the database; empty for the engine's default.                         |
 
+## Using the Pest Matrix workflow
+
+In a consumer project, copy [`examples/caller-pest-matrix.yml`](examples/caller-pest-matrix.yml) to
+`.github/workflows/pest.yml`.
+
+For Laravel **packages**, which must work on every version they support. An app runs on
+one PHP version, its server's, and calls [Pest](#using-the-pest-workflow) instead.
+
+The project needs `pestphp/pest` and `orchestra/testbench` in `require-dev`. For each
+combination the workflow runs `composer update` with the given stability, held to that
+Laravel version and the Testbench that goes with it (Laravel's major minus two), then
+`vendor/bin/pest --ci`. The package's own constraints still apply: `prefer-lowest`
+installs the lowest versions it declares. A committed `composer.lock` is not used.
+
+The matrix takes its PHP versions from `php`, not from `composer.json`: set `php` and
+`laravel` when the package does not support every default. The first job that fails
+cancels the others. No test database is started.
+
+The checks show up as `<your job> / PHP 8.4 - Laravel 13.* - prefer-stable - ubuntu-latest`,
+one per combination.
+
+### Inputs
+
+Every list is a string holding a JSON array, e.g. `php: '["8.5", "8.4"]'`.
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `working-directory` | `.` | Directory to test (contains `composer.json`). |
+| `php` | `["8.5", "8.4", "8.3"]` | PHP versions. |
+| `laravel` | `["13.*", "12.*"]` | Laravel versions, each as `<major>.*`. |
+| `os` | `["ubuntu-latest", "windows-latest"]` | GitHub-hosted runners. |
+| `stability` | `["prefer-lowest", "prefer-stable"]` | Composer stabilities. |
+
 ## Using the Playwright workflow
 
-In a consumer project, add `.github/workflows/e2e.yml` (see
-[`examples/caller-playwright.yml`](examples/caller-playwright.yml)):
-
-```yaml
-name: E2E Tests
-
-on:
-  pull_request:
-    paths:
-      [
-        "**/*.{js,jsx,ts,tsx}",
-        "package.json",
-        "package-lock.json",
-        "playwright.config.*",
-        "e2e/**",
-      ]
-
-jobs:
-  playwright:
-    uses: Scrapkit/ci-pipeline/.github/workflows/playwright.yml@v2
-```
+In a consumer project, copy [`examples/caller-playwright.yml`](examples/caller-playwright.yml) to
+`.github/workflows/e2e.yml`.
 
 The project just needs its own Playwright setup — `@playwright/test` in
 `devDependencies`, plus a `playwright.config.ts`. The workflow runs `npm ci`,
@@ -260,25 +250,8 @@ The project just needs its own Playwright setup — `@playwright/test` in
 
 ## Using the Prettier workflow
 
-In a consumer project, add `.github/workflows/format.yml` (see
-[`examples/caller-prettier-check.yml`](examples/caller-prettier-check.yml)):
-
-```yaml
-name: Format
-
-on:
-  pull_request:
-    paths:
-      [
-        "**/*.{js,jsx,ts,tsx,css,md,json}",
-        "package.json",
-        "package-lock.json",
-      ]
-
-jobs:
-  prettier:
-    uses: Scrapkit/ci-pipeline/.github/workflows/prettier-check.yml@v2
-```
+In a consumer project, copy [`examples/caller-prettier-check.yml`](examples/caller-prettier-check.yml) to
+`.github/workflows/prettier.yml`.
 
 The project just needs its own Prettier setup — `prettier` in `devDependencies`,
 plus its config (`.prettierrc`, `prettier.config.js`, …). The workflow runs
@@ -293,20 +266,8 @@ plus its config (`.prettierrc`, `prettier.config.js`, …). The workflow runs
 
 ## Using the Pint workflow
 
-In a consumer project, add `.github/workflows/pint.yml` (see
-[`examples/caller-pint-check.yml`](examples/caller-pint-check.yml)):
-
-```yaml
-name: Pint
-
-on:
-  pull_request:
-    paths: ["**/*.php", "composer.json", "composer.lock", "pint.json"]
-
-jobs:
-  pint:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pint-check.yml@v2
-```
+In a consumer project, copy [`examples/caller-pint-check.yml`](examples/caller-pint-check.yml) to
+`.github/workflows/pint.yml`.
 
 The project just needs its own Pint setup — `laravel/pint` in `require-dev`, plus an
 optional `pint.json`. The workflow runs `composer install` and
@@ -322,20 +283,8 @@ modifying files).
 
 ## Using the Rector Check workflow
 
-In a consumer project, add `.github/workflows/rector.yml` (see
-[`examples/caller-rector-check.yml`](examples/caller-rector-check.yml)):
-
-```yaml
-name: Rector
-
-on:
-  pull_request:
-    paths: ["**/*.php", "composer.json", "composer.lock", "rector.php"]
-
-jobs:
-  rector:
-    uses: Scrapkit/ci-pipeline/.github/workflows/rector-check.yml@v2
-```
+In a consumer project, copy [`examples/caller-rector-check.yml`](examples/caller-rector-check.yml) to
+`.github/workflows/rector.yml`.
 
 The project just needs its own Rector setup — `rector/rector` **2** in `require-dev`,
 plus a `rector.php`. The workflow runs `composer install` and
@@ -364,20 +313,8 @@ in with `withCache(cacheClass: FileCacheStorage::class)`; 2.6.0–2.6.2 cannot.
 
 ## Using the PHPStan workflow
 
-In a consumer project, add `.github/workflows/phpstan.yml` (see
-[`examples/caller-phpstan.yml`](examples/caller-phpstan.yml)):
-
-```yaml
-name: Static Analysis
-
-on:
-  pull_request:
-    paths: ["**/*.php", "composer.json", "composer.lock", "phpstan.neon*"]
-
-jobs:
-  phpstan:
-    uses: Scrapkit/ci-pipeline/.github/workflows/phpstan.yml@v2
-```
+In a consumer project, copy [`examples/caller-phpstan.yml`](examples/caller-phpstan.yml) to
+`.github/workflows/phpstan.yml`.
 
 The project just needs its own PHPStan setup — `phpstan/phpstan` (or `larastan`)
 in `require-dev`, plus a `phpstan.neon`. The workflow runs `composer install` and
@@ -390,30 +327,27 @@ in `require-dev`, plus a `phpstan.neon`. The workflow runs `composer install` an
 | `working-directory` | `.` | Directory to analyse (contains `composer.json` / `composer.lock`). |
 | `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the [PHP floor](#php-version). |
 
+## Using the Composer Audit workflow
+
+In a consumer project, copy [`examples/caller-composer-audit.yml`](examples/caller-composer-audit.yml) to
+`.github/workflows/audit.yml`.
+
+It needs only a `composer.json`. The workflow runs `composer install` and
+`composer audit`, which fails on a known security advisory or an abandoned package;
+`config.audit` in `composer.json` changes what counts. The caller has no path filter:
+an advisory can appear while the dependencies stay the same.
+
+### Inputs
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `working-directory` | `.` | Directory to audit (contains `composer.json` / `composer.lock`). |
+| `php-version` | empty | Fallback PHP version, used when `composer.json` declares none; empty for the workflows' own (see [PHP version](#php-version)). The declared PHP version wins (`config.platform.php`, else the newest branch `require.php` allows), and nothing runs below the [PHP floor](#php-version). |
+
 ## Using the Vite Build workflow
 
-In a consumer project, add `.github/workflows/build.yml` (see
-[`examples/caller-vite-build.yml`](examples/caller-vite-build.yml)):
-
-```yaml
-name: Build
-
-on:
-  pull_request:
-    paths:
-      [
-        "resources/**",
-        "routes/**",
-        "package.json",
-        "package-lock.json",
-        "vite.config.*",
-        "tsconfig.json",
-      ]
-
-jobs:
-  build:
-    uses: Scrapkit/ci-pipeline/.github/workflows/vite-build.yml@v2
-```
+In a consumer project, copy [`examples/caller-vite-build.yml`](examples/caller-vite-build.yml) to
+`.github/workflows/build.yml`.
 
 The project just needs its own Vite setup — `vite` in `devDependencies`, plus a
 `build` npm script. The workflow runs `npm ci`, `npm run build` and then
@@ -439,32 +373,8 @@ exists.
 
 ## Using the Pest Browser workflow
 
-In a consumer project, add `.github/workflows/browser.yml` (see
-[`examples/caller-pest-browser.yml`](examples/caller-pest-browser.yml)):
-
-```yaml
-name: Browser
-
-on:
-  pull_request:
-    paths:
-      [
-        "app/**",
-        "routes/**",
-        "resources/**",
-        "tests/Browser/**",
-        "composer.json",
-        "composer.lock",
-        "package.json",
-        "package-lock.json",
-      ]
-
-jobs:
-  pest-browser:
-    uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@v2
-    with:
-      database: "mariadb"
-```
+In a consumer project, copy [`examples/caller-pest-browser.yml`](examples/caller-pest-browser.yml) to
+`.github/workflows/browser.yml`.
 
 The project just needs its own Pest v4 or v5 browser setup —
 `pestphp/pest-plugin-browser` (4.x or 5.x, matching Pest) in `require-dev`, `playwright` in
@@ -503,24 +413,8 @@ names.
 
 ## Using the GitHub Release workflow
 
-In a consumer project, add `.github/workflows/release.yml` (see
-[`examples/caller-github-release.yml`](examples/caller-github-release.yml)):
-
-```yaml
-name: Release
-
-on:
-  push:
-    tags: ["v*.*.*"]
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
-jobs:
-  github-release:
-    uses: Scrapkit/ci-pipeline/.github/workflows/github-release.yml@v2
-```
+In a consumer project, copy [`examples/caller-github-release.yml`](examples/caller-github-release.yml) to
+`.github/workflows/release.yml`.
 
 The project just needs a `CHANGELOG.md` with a section for the tag. The workflow
 extracts that section and opens the Release with it as the body, so the two can

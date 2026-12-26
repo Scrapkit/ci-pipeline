@@ -5,6 +5,26 @@ All notable changes to `Scrapkit/ci-pipeline` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Pest Matrix** (`pest-matrix.yml`): a Laravel package's Pest suite on every
+  combination of OS, PHP, Laravel and dependency stability. Apps keep using
+  Pest, on the one PHP version they declare.
+- **Composer Audit** (`composer-audit.yml`): fails on a known security advisory
+  or an abandoned package.
+- **A catalog of the caller workflows**, `examples/catalog.json`: which project
+  needs which workflow, under which file name, and which inputs are its own.
+  The `add-ci-workflows` skill of `Scrapkit/engineering-kit` reads it.
+
+### Changed
+
+- **The caller examples are the standard callers**, ready to copy as they are.
+  Each tool has its own file (Pest and Vitest both used `tests.yml`; Prettier
+  is now `prettier.yml`), and they run on pushes to `main` too. Pest Browser no
+  longer sets `database: "mariadb"`. Projects already set up are not affected.
+
 ## [2.4.5] - 2026-12-18
 
 ### Changed

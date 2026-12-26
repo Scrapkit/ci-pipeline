@@ -1,0 +1,241 @@
+{
+  "workflows": [
+    {
+      "workflow": "pint-check.yml",
+      "example": "examples/caller-pint-check.yml",
+      "target": "pint.yml",
+      "when": {
+        "composerAny": [
+          "laravel/pint"
+        ]
+      },
+      "inputs": [
+        "working-directory",
+        "php-version"
+      ],
+      "expectedFor": "php"
+    },
+    {
+      "workflow": "phpstan.yml",
+      "example": "examples/caller-phpstan.yml",
+      "target": "phpstan.yml",
+      "when": {
+        "composerAny": [
+          "phpstan/phpstan",
+          "larastan/larastan"
+        ]
+      },
+      "inputs": [
+        "working-directory",
+        "php-version"
+      ],
+      "expectedFor": "php"
+    },
+    {
+      "workflow": "rector-check.yml",
+      "example": "examples/caller-rector-check.yml",
+      "target": "rector.yml",
+      "when": {
+        "composerAny": [
+          "rector/rector"
+        ],
+        "files": [
+          "rector.php"
+        ]
+      },
+      "inputs": [
+        "working-directory",
+        "php-version",
+        "cache-directory"
+      ],
+      "notes": "Set cache-directory only when rector.php sets its own with withCache()."
+    },
+    {
+      "workflow": "pest-matrix.yml",
+      "example": "examples/caller-pest-matrix.yml",
+      "target": "pest.yml",
+      "when": {
+        "composerAll": [
+          "pestphp/pest",
+          "orchestra/testbench"
+        ],
+        "filesNone": [
+          "artisan"
+        ]
+      },
+      "inputs": [
+        "working-directory",
+        "php",
+        "laravel",
+        "os",
+        "stability"
+      ],
+      "expectedFor": "php",
+      "notes": "For Laravel packages, never for an app. Set php and laravel when composer.json does not allow every version of the workflow's defaults, or the project already tests more."
+    },
+    {
+      "workflow": "pest.yml",
+      "example": "examples/caller-pest.yml",
+      "target": "pest.yml",
+      "when": {
+        "composerAny": [
+          "pestphp/pest"
+        ]
+      },
+      "inputs": [
+        "working-directory",
+        "php-version",
+        "database",
+        "database-version"
+      ],
+      "expectedFor": "php",
+      "notes": "An app runs on the one PHP version of its server: declare it as config.platform.php in composer.json, which the workflow reads. Set database when the tests need a real one, database-version to match production. With \"none\" the project's phpunit.xml keeps control."
+    },
+    {
+      "workflow": "pest-browser.yml",
+      "example": "examples/caller-pest-browser.yml",
+      "target": "browser.yml",
+      "when": {
+        "composerAny": [
+          "pestphp/pest-plugin-browser"
+        ],
+        "files": [
+          "package-lock.json"
+        ]
+      },
+      "inputs": [
+        "working-directory",
+        "php-version",
+        "node-version",
+        "database",
+        "database-version",
+        "suite-path"
+      ],
+      "notes": "Set database when the tests need a real one, database-version to match production. With \"none\" the project's phpunit.xml keeps control."
+    },
+    {
+      "workflow": "composer-audit.yml",
+      "example": "examples/caller-composer-audit.yml",
+      "target": "audit.yml",
+      "when": {
+        "files": [
+          "composer.json"
+        ]
+      },
+      "inputs": [
+        "working-directory",
+        "php-version"
+      ]
+    },
+    {
+      "workflow": "js-eslint.yml",
+      "example": "examples/caller-eslint.yml",
+      "target": "lint.yml",
+      "when": {
+        "npmAny": [
+          "eslint"
+        ],
+        "files": [
+          "package-lock.json"
+        ]
+      },
+      "inputs": [
+        "working-directory",
+        "node-version"
+      ],
+      "expectedFor": "node"
+    },
+    {
+      "workflow": "prettier-check.yml",
+      "example": "examples/caller-prettier-check.yml",
+      "target": "prettier.yml",
+      "when": {
+        "npmAny": [
+          "prettier"
+        ],
+        "files": [
+          "package-lock.json"
+        ]
+      },
+      "inputs": [
+        "working-directory",
+        "node-version"
+      ],
+      "expectedFor": "node"
+    },
+    {
+      "workflow": "vitest.yml",
+      "example": "examples/caller-vitest.yml",
+      "target": "vitest.yml",
+      "when": {
+        "npmAny": [
+          "vitest"
+        ],
+        "files": [
+          "package-lock.json"
+        ]
+      },
+      "inputs": [
+        "working-directory",
+        "node-version"
+      ],
+      "expectedFor": "node"
+    },
+    {
+      "workflow": "playwright.yml",
+      "example": "examples/caller-playwright.yml",
+      "target": "e2e.yml",
+      "when": {
+        "npmAny": [
+          "@playwright/test"
+        ],
+        "files": [
+          "package-lock.json"
+        ]
+      },
+      "inputs": [
+        "working-directory",
+        "node-version"
+      ]
+    },
+    {
+      "workflow": "vite-build.yml",
+      "example": "examples/caller-vite-build.yml",
+      "target": "build.yml",
+      "when": {
+        "npmAny": [
+          "vite"
+        ],
+        "npmScripts": [
+          "build"
+        ],
+        "files": [
+          "package-lock.json"
+        ]
+      },
+      "inputs": [
+        "working-directory",
+        "node-version",
+        "php-version",
+        "build-script",
+        "type-check-script"
+      ],
+      "notes": "Set type-check-script to \"\" when package.json has no types:check script."
+    },
+    {
+      "workflow": "github-release.yml",
+      "example": "examples/caller-github-release.yml",
+      "target": "release.yml",
+      "when": {
+        "files": [
+          "CHANGELOG.md"
+        ],
+        "versionTags": true
+      },
+      "inputs": [
+        "working-directory",
+        "changelog"
+      ]
+    }
+  ]
+}

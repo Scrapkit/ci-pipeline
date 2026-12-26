@@ -1,16 +1,12 @@
-# Example caller workflow.
-#
-# Copy this into a consumer project as `.github/workflows/format.yml`.
-# It invokes the reusable Prettier Check workflow from Scrapkit/ci-pipeline.
-#
-# The project just needs its own Prettier setup (prettier in its
-# devDependencies, plus its config). This workflow runs `npm ci` and
-# `npx prettier --check .` for you, and never writes to the project.
-name: Format
+# Copied as is from examples/caller-prettier-check.yml in Scrapkit/ci-pipeline,
+# where this file's name, triggers and version are decided. Only the inputs
+# under `with:` belong to this project.
+name: Prettier
 
 on:
-  pull_request:
-    paths:
+  push:
+    branches: [main]
+    paths: &paths
       - "**/*.js"
       - "**/*.jsx"
       - "**/*.ts"
@@ -18,16 +14,15 @@ on:
       - "**/*.css"
       - "**/*.md"
       - "**/*.json"
+      - ".prettierrc*"
+      - ".prettierignore"
+      - "prettier.config.*"
       - "package.json"
       - "package-lock.json"
-      - ".github/workflows/format.yml"
+      - ".github/workflows/prettier.yml"
+  pull_request:
+    paths: *paths
 
 jobs:
   prettier:
     uses: Scrapkit/ci-pipeline/.github/workflows/prettier-check.yml@v2
-    # with:
-      # All inputs are optional: uncomment `with:` and the ones you need.
-      # The Node version is auto-detected from the project (.nvmrc / .node-
-      # version / package.json); when it declares none, the workflows' own
-      # fallback applies (see the README). Uncomment to pick another fallback:
-      # node-version: "24"

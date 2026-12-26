@@ -1,35 +1,20 @@
-# Example caller workflow.
-#
-# Copy this into a consumer project as `.github/workflows/tests.yml`.
-# It invokes the reusable Pest workflow from Scrapkit/ci-pipeline.
-#
-# The project just needs its own Pest setup (pestphp/pest in require-dev, plus
-# its tests/Pest.php and phpunit.xml). This workflow runs `composer install`
-# and `vendor/bin/pest --parallel` for you.
-name: Tests
+# Copied as is from examples/caller-pest.yml in Scrapkit/ci-pipeline,
+# where this file's name, triggers and version are decided. Only the inputs
+# under `with:` belong to this project.
+name: Pest
 
 on:
-  pull_request:
-    paths:
+  push:
+    branches: [main]
+    paths: &paths
       - "**/*.php"
       - "composer.json"
       - "composer.lock"
-      - "phpunit.xml"
-      - ".github/workflows/tests.yml"
+      - "phpunit.xml*"
+      - ".github/workflows/pest.yml"
+  pull_request:
+    paths: *paths
 
 jobs:
   pest:
     uses: Scrapkit/ci-pipeline/.github/workflows/pest.yml@v2
-    # with:
-      # All inputs are optional: uncomment `with:` and the ones you need.
-      # The PHP version is auto-detected from the project (composer.json
-      # config.platform.php, else require.php) and never goes below the PHP
-      # floor; when it declares none, the workflows' own fallback applies (see
-      # the README). Uncomment to pick another fallback:
-      # php-version: "8.5"
-      # Set database to "mariadb", "mysql" or "postgres" if the suite needs a
-      # real database: it starts that service with a `testing` database (no
-      # password) and points the DB_* env vars at it. database-version picks
-      # the image tag; leave it out for the engine's default.
-      # database: "mariadb"
-      # database-version: "11.4"

@@ -1,0 +1,36 @@
+name: Composer Audit
+
+# Reusable workflow: fails when an installed Composer package has a known
+# security advisory or is abandoned (Composer's own defaults; the project
+# changes them in composer.json's config.audit). Call it from a consumer repo
+# with:
+#   uses: Scrapkit/ci-pipeline/.github/workflows/composer-audit.yml@v2
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory to audit (contains composer.json / composer.lock).
+        type: string
+        required: false
+        default: "."
+      php-version:
+        description: Fallback PHP version, used only if the project declares none; empty for the workflows' own fallback PHP version (see the README). Never below the PHP floor (see the README).
+        type: string
+        required: false
+        default: ""
+
+# The job lives in the internal _php-tool.yml, shared with the other PHP tools.
+# Checks are named "<your job> / Composer Audit / Run Composer Audit".
+jobs:
+  audit:
+    name: Composer Audit
+    permissions:
+      contents: read
+    uses: ./.github/workflows/_php-tool.yml
+    with:
+      name: Run Composer Audit
+      # Nothing boots the project here, so its Composer hooks are not needed.
+      composer-scripts: "false"
+      run: composer audit
+      working-directory: ${{ inputs.working-directory }}
+      php-version: ${{ inputs.php-version }}

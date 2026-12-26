@@ -1,17 +1,12 @@
-# Example caller workflow.
-#
-# Copy this into a consumer project as `.github/workflows/browser.yml`.
-# It invokes the reusable Pest Browser workflow from Scrapkit/ci-pipeline.
-#
-# The project just needs its own Pest browser setup (pestphp/pest-plugin-browser
-# in require-dev, playwright in devDependencies, tests in tests/Browser). This
-# workflow installs PHP + Node deps, builds the Vite assets, installs Chromium
-# and runs `vendor/bin/pest tests/Browser --parallel` for you.
+# Copied as is from examples/caller-pest-browser.yml in Scrapkit/ci-pipeline,
+# where this file's name, triggers and version are decided. Only the inputs
+# under `with:` belong to this project.
 name: Browser
 
 on:
-  pull_request:
-    paths:
+  push:
+    branches: [main]
+    paths: &paths
       - "app/**"
       - "routes/**"
       - "resources/**"
@@ -22,18 +17,9 @@ on:
       - "package-lock.json"
       - "vite.config.*"
       - ".github/workflows/browser.yml"
+  pull_request:
+    paths: *paths
 
 jobs:
   pest-browser:
     uses: Scrapkit/ci-pipeline/.github/workflows/pest-browser.yml@v2
-    with:
-      # All inputs are optional. PHP and Node versions are auto-detected from
-      # the project (PHP never below the PHP floor); when it declares none, the
-      # workflows' own fallbacks apply (see the README). Uncomment to pick
-      # other fallbacks:
-      # php-version: "8.5"
-      # node-version: "24"
-      # Set database to "mariadb", "mysql" or "postgres" if the suite needs a
-      # real database (Sail's testing-database convention); database-version
-      # picks the image tag, left out for the engine's default.
-      database: "mariadb"
